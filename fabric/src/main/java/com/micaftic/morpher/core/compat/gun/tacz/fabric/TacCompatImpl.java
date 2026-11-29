@@ -33,8 +33,10 @@ public final class TacCompatImpl {
     private TacCompatImpl() {
     }
 
+    private static final boolean LOADED = FabricLoader.getInstance().isModLoaded(MOD_ID);
+
     public static boolean isLoaded() {
-        return FabricLoader.getInstance().isModLoaded(MOD_ID);
+        return LOADED;
     }
 
     public static void registerControllerFunctions(CtrlBinding binding) {

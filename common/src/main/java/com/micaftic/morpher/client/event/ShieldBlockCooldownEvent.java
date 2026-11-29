@@ -15,17 +15,19 @@ public class ShieldBlockCooldownEvent {
     }
 
     public static void onLivingTick(LivingEntity entity) {
-        if (EntityDataBridge.getPersistentData(entity).contains(TAG_KEY)) {
-            int i = EntityDataBridge.getPersistentData(entity).getInt(TAG_KEY);
+        var data = EntityDataBridge.getPersistentDataOrNull(entity);
+        if (data != null && data.contains(TAG_KEY)) {
+            int i = data.getInt(TAG_KEY);
             if (i > 0) {
-                EntityDataBridge.getPersistentData(entity).putInt(TAG_KEY, i - 1);
+                data.putInt(TAG_KEY, i - 1);
             } else {
-                EntityDataBridge.getPersistentData(entity).remove(TAG_KEY);
+                data.remove(TAG_KEY);
             }
         }
     }
 
     public static boolean isOnCooldown(LivingEntity livingEntity) {
-        return EntityDataBridge.getPersistentData(livingEntity).contains(TAG_KEY);
+        var data = EntityDataBridge.getPersistentDataOrNull(livingEntity);
+        return data != null && data.contains(TAG_KEY);
     }
 }

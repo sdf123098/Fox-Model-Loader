@@ -22,6 +22,11 @@ public class VehicleCapability extends GeckoVehicleEntity {
         throw new AssertionError();
     }
 
+    @ExpectPlatform
+    public static Optional<VehicleCapability> getIfPresent(Entity entity) {
+        throw new AssertionError();
+    }
+
     @Nullable
     private Int2FloatOpenHashMapStruct floatProperties;
 

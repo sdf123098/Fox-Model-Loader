@@ -15,4 +15,9 @@ public final class VehicleModelCapabilityImpl {
         VehicleModelComponent component = YsmComponents.VEHICLE_MODEL.getNullable(entity);
         return component == null ? Optional.empty() : Optional.of(component.capability());
     }
+
+    public static Optional<VehicleModelCapability> getIfPresent(Entity entity) {
+        VehicleModelComponent component = YsmComponents.VEHICLE_MODEL.getNullable(entity);
+        return component == null || !component.isInitialized() ? Optional.empty() : Optional.of(component.capability());
+    }
 }

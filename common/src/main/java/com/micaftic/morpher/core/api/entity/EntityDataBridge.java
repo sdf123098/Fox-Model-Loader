@@ -15,6 +15,11 @@ public final class EntityDataBridge {
     }
 
     @ExpectPlatform
+    public static CompoundTag getPersistentDataOrNull(Entity entity) {
+        throw new AssertionError();
+    }
+
+    @ExpectPlatform
     public static boolean shouldRiderSit(Entity vehicle) {
         throw new AssertionError();
     }

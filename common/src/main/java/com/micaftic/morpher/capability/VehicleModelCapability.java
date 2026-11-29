@@ -14,6 +14,11 @@ public class VehicleModelCapability {
         throw new AssertionError();
     }
 
+    @ExpectPlatform
+    public static Optional<VehicleModelCapability> getIfPresent(Entity entity) {
+        throw new AssertionError();
+    }
+
     private String ownerModelId = "default";
 
     private String ownerTexture = "";

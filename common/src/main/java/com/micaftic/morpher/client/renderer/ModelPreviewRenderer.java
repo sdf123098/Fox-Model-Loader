@@ -177,7 +177,7 @@ public final class ModelPreviewRenderer {
     public static void renderVehicleModel(Entity entity, PoseStack poseStack, float partialTick) {
         Entity vehicle = entity.getVehicle();
         if (vehicle != null) {
-            VehicleCapability.get(vehicle).ifPresent(cap -> {
+            VehicleCapability.getIfPresent(vehicle).ifPresent(cap -> {
                 int index;
                 AnimatedGeoModel model;
                 List<IBone> list;

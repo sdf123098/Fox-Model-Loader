@@ -26,6 +26,16 @@ public class ProjectileCapability extends GeckoProjectileEntity {
         throw new AssertionError();
     }
 
+    @ExpectPlatform
+    public static Optional<ProjectileCapability> getIfPresent(Entity entity) {
+        throw new AssertionError();
+    }
+
+    @ExpectPlatform
+    public static Optional<ProjectileCapability> getIfPresent(Projectile projectile) {
+        throw new AssertionError();
+    }
+
     @Nullable
     private Int2FloatOpenHashMapStruct floatProperties;
 

@@ -32,8 +32,10 @@ public final class TouhouLittleMaidAccess {
     private TouhouLittleMaidAccess() {
     }
 
+    private static final boolean LOADED = FabricLoader.getInstance().isModLoaded(MOD_ID);
+
     public static boolean isLoaded() {
-        return FabricLoader.getInstance().isModLoaded(MOD_ID);
+        return LOADED;
     }
 
     public static boolean isMaid(Entity entity) {
