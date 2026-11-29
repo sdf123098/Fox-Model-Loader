@@ -1,0 +1,189 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev'
+}
+
+def isCurseForgeDist = rootProject.ext.isCurseForgeDist
+
+base {
+    archivesName = "fox-model-loader-revival-${project.version}-neo26.2"
+}
+
+tasks.named('jar') {
+    archiveFileName = rootProject.ext.distributionArchiveName("fox-model-loader-revival-${project.version}-neo26.2")
+}
+
+repositories {
+    maven {
+        name = "Project Local Maven"
+        url = rootProject.file('local-maven')
+    }
+    maven {
+        name = "NeoForge Releases"
+        url = "https://maven.neoforged.net/releases"
+    }
+    maven {
+        name = "BMCLAPI Minecraft Libraries"
+        url = "https://bmclapi2.bangbang93.com/maven"
+    }
+    maven { url = "https://maven.creeperhost.net" }
+    maven { url = "https://libraries.minecraft.net/" }
+    maven {
+        name = "Aliyun Public"
+        url = "https://maven.aliyun.com/repository/public"
+    }
+    maven {
+        name = "Aliyun Central"
+        url = "https://maven.aliyun.com/repository/central"
+    }
+    mavenCentral()
+    maven { url = "https://jitpack.io" }
+    flatDir { dirs rootProject.file('libs') }
+}
+
+// Keep the China-mirror order the NeoForge build relied on.
+["BMCLAPI Minecraft Libraries", "Aliyun Central", "Aliyun Public", "Project Local Maven", "NeoForge Releases"].each { repoName ->
+    def repo = repositories.findByName(repoName)
+    if (repo != null) {
+        repositories.remove(repo)
+        repositories.add(0, repo)
+    }
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    withSourcesJar()
+}
+
+neoForge {
+    enable {
+        version = neo_version
+        disableRecompilation = true
+    }
+
+    runs {
+        client {
+            client()
+            systemProperty "neoforge.enabledGameTestNamespaces", mod_id
+        }
+
+        server {
+            server()
+            systemProperty "neoforge.enabledGameTestNamespaces", mod_id
+            programArgument "--nogui"
+        }
+
+        data {
+            data()
+            programArguments.addAll "--mod", mod_id, "--all", "--output", file("src/generated/resources").absolutePath, "--existing", file("src/main/resources").absolutePath
+        }
+    }
+
+    mods {
+        foxmodelloader {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+sourceSets.main.java {
+    srcDir rootProject.file('common/src/main/java')
+    srcDir 'src/neoforge/java'
+    if (!isCurseForgeDist) {
+        srcDir rootProject.ext.distributionNativeJavaSourceDir
+        srcDir 'src/native/java'
+    }
+}
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    srcDir rootProject.file('common/src/main/resources')
+}
+sourceSets.test.java {
+    srcDir rootProject.file('common/src/test/java')
+}
+
+if (isCurseForgeDist) {
+    tasks.named('compileJava', JavaCompile) {
+        source = files(
+                fileTree(rootProject.file('common/src/main/java')),
+                fileTree('src/main/java'),
+                fileTree('src/neoforge/java'),
+                fileTree(rootProject.file('common/src/curseforge/java')),
+                fileTree('src/curseforge/java')
+        )
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = "UTF-8"
+    options.compilerArgs.addAll([
+            "-Xlint:none",
+            "-Xlint:-deprecation",
+            "-Xlint:-removal",
+            "-Xlint:-unchecked",
+            "-nowarn",
+            "--add-modules", "jdk.incubator.vector",
+            "-Xmaxerrs", "10000",
+            "-Xmaxwarns", "10000"
+    ])
+}
+
+processResources {
+    filteringCharset = 'UTF-8'
+    dependsOn rootProject.tasks.named('verifyNativeAbi')
+    def replaceProperties = [
+            minecraft_version: minecraft_version,
+            neo_version      : neo_version,
+            mod_id           : mod_id,
+            mod_name         : mod_name,
+            mod_license      : mod_license,
+            mod_version      : mod_version,
+            mod_authors      : mod_authors,
+            mod_description  : mod_description
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(["META-INF/neoforge.mods.toml"]) {
+        expand replaceProperties
+    }
+
+    from(rootProject.file("LICENSE")) {
+        rename { "LICENSE" }
+    }
+
+    if (isCurseForgeDist) {
+        rootProject.ext.distributionResourceExcludes(delegate)
+    }
+}
+
+dependencies {
+    implementation "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
+    jarJar "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.12.1"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+    testImplementation "net.neoforged:neoforge:$neo_version"
+    testImplementation "net.neoforged:minecraft-dependencies:$minecraft_version"
+    testRuntimeOnly files(fileTree("build/moddev/artifacts") {
+        include "minecraft-patched-*.jar", "neoforge-*-merged.jar"
+    })
+    testCompileOnly files(fileTree("build/moddev/artifacts") {
+        include "minecraft-patched-*.jar", "neoforge-*-merged.jar"
+    })
+}
+
+test {
+    useJUnitPlatform()
+    jvmArgs "--add-modules", "jdk.zipfs"
+}
+
+tasks.register("printRepositories") {
+    doLast {
+        repositories.eachWithIndex { repo, index ->
+            println "${index}: ${repo.name} -> ${repo.hasProperty('url') ? repo.url : ''}"
+        }
+    }
+}

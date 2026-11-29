@@ -1,0 +1,28 @@
+pluginManagement {
+    repositories {
+        maven { url = uri("local-maven") }
+        maven { url = "https://maven.fabricmc.net/" }
+        maven { url = "https://maven.architectury.dev/" }
+        maven { url = "https://maven.aliyun.com/repository/gradle-plugin" }
+        maven { url = "https://maven.creeperhost.net" }
+        maven { url = "https://maven.neoforged.net/releases" }
+        maven { url = "https://maven.aliyun.com/repository/public" }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+// No dependencyResolutionManagement here on purpose: Fabric's CurseMaven/Modrinth
+// resolution breaks when the shared repository list moves into settings. Fabric
+// repositories stay in the root build script, NeoForge repositories in
+// neoforge/build.gradle.
+
+rootProject.name = 'foxmodelloader'
+
+include 'fabric'
+include 'neoforge'
+include 'caustica-compat'

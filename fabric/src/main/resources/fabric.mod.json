@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "foxmodelloader",
+  "version": "${version}",
+  "name": "Fox Model Loader: Revival",
+  "description": "Fox Model Loader: Revival - Custom player model system for Minecraft.",
+  "authors": ["Micaftic"],
+  "contact": {
+    "homepage": "https://github.com/sdf123098/Fox-Model-Loader",
+    "sources": "https://github.com/sdf123098/Fox-Model-Loader",
+    "issues": "https://github.com/sdf123098/Fox-Model-Loader/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/foxmodelloader/texture/mod_icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.micaftic.morpher.fabric.YesSteveModelFabric"
+    ],
+    "client": [
+      "com.micaftic.morpher.fabric.client.YesSteveModelFabricClient"
+    ],
+    "modmenu": [
+      "com.micaftic.morpher.fabric.client.YesSteveModelModMenu"
+    ],
+    "cardinal-components-entity": [
+      "com.micaftic.morpher.fabric.YsmComponents"
+    ]
+  },
+  "mixins": [
+    "foxmodelloader.mixins.json",
+    "foxmodelloader_fabric.mixins.json"
+  ],
+  "accessWidener": "foxmodelloader.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": ">=26.2 <26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "forgeconfigapiport": "*"
+  },
+  "suggests": {
+    "touhou_little_maid": "*"
+  },
+  "custom": {
+    "cardinal-components": [
+      "foxmodelloader:star_models",
+      "foxmodelloader:auth_models",
+      "foxmodelloader:model_info",
+      "foxmodelloader:projectile_model",
+      "foxmodelloader:vehicle_model"
+    ]
+  }
+}
