@@ -1,0 +1,120 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.17.21' apply false
+    id 'net.neoforged.moddev' version '2.0.141' apply false
+    id 'com.gradleup.shadow' version '9.0.0-beta4' apply false
+}
+
+apply from: rootProject.file('gradle/distribution.gradle')
+apply from: rootProject.file('gradle/verify-native-abi.gradle')
+
+allprojects {
+    group = rootProject.maven_group
+    version = rootProject.mod_version
+}
+
+// :fabric owns the Fabric toolchain. :neoforge owns its own
+// toolchain in neoforge/build.gradle and must never receive fabric-loom here.
+subprojects {
+    if (name == 'neoforge') {
+        return
+    }
+
+    apply plugin: 'net.fabricmc.fabric-loom'
+    apply plugin: 'maven-publish'
+
+    base {
+        archivesName = rootProject.archives_name
+    }
+
+    repositories {
+        mavenLocal()
+        mavenCentral()
+        flatDir {
+            dirs rootProject.file('libs')
+        }
+        maven {
+            name = "Modrinth"
+            url = "https://api.modrinth.com/maven"
+            content {
+                includeGroup "maven.modrinth"
+            }
+        }
+        maven {
+            name = "CurseMaven"
+            url = "https://www.cursemaven.com"
+            content {
+                includeGroup "curse.maven"
+            }
+        }
+        maven {
+            name = "JitPack"
+            url = "https://jitpack.io"
+            content {
+                includeGroup "com.github.OpenYSM"
+                includeGroup "com.github.TartaricAlkaline"
+            }
+        }
+        maven {
+            name = "Ladysnake"
+            url = "https://maven.ladysnake.org/releases"
+        }
+        maven {
+            name = "Architectury"
+            url = "https://maven.architectury.dev"
+        }
+        maven {
+            name = "Terraformers"
+            url = "https://maven.terraformersmc.com/"
+        }
+    }
+
+    dependencies {
+        minecraft "net.minecraft:minecraft:$rootProject.minecraft_version"
+    }
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        it.options.release = 25
+        it.options.compilerArgs.addAll([
+                '-Xlint:none',
+                '-Xlint:-deprecation',
+                '-Xlint:-removal',
+                '-Xlint:-unchecked',
+                '-nowarn',
+                '--add-modules', 'jdk.incubator.vector',
+                '-Xmaxerrs', '10000',
+                '-Xmaxwarns', '10000'
+        ])
+    }
+
+    publishing {
+        publications {
+            mavenJava(MavenPublication) {
+                artifactId = base.archivesName.get()
+                from components.java
+            }
+        }
+    }
+
+    afterEvaluate {
+        tasks.withType(ProcessResources).configureEach {
+            if (rootProject.ext.isCurseForgeDist) {
+                rootProject.ext.distributionResourceExcludes(delegate)
+            }
+        }
+    }
+}
+
+// Shared entry point: build and verify both loaders in one invocation.
+tasks.register('buildAll') {
+    group = 'build'
+    description = 'Builds the Fabric and NeoForge artifacts for the selected distribution.'
+    dependsOn ':fabric:build', ':neoforge:build'
+}

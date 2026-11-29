@@ -1,0 +1,122 @@
+plugins {
+    id 'com.gradleup.shadow'
+}
+
+loom {
+    accessWidenerPath = file('src/main/resources/foxmodelloader.accesswidener')
+}
+
+configurations {
+    shadowBundle {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+
+def releaseArchiveName = "${rootProject.archives_name}-${project.version}-fa26.1.x"
+
+sourceSets {
+    main {
+        java {
+            srcDir rootProject.file('common/src/main/java')
+            if (!rootProject.ext.isCurseForgeDist) {
+                srcDir rootProject.ext.distributionNativeJavaSourceDir
+                srcDir 'src/native/java'
+            }
+        }
+        resources {
+            srcDir rootProject.file('common/src/main/resources')
+            exclude 'native/**'
+        }
+    }
+    test {
+        java {
+            srcDir rootProject.file('common/src/test/java')
+        }
+    }
+}
+
+test {
+    useJUnitPlatform()
+    // jdk.zipfs is not in the default ALL-DEFAULT module set; .ysm container parsing needs jar: FileSystem
+    jvmArgs "--add-modules", "jdk.zipfs"
+}
+
+if (rootProject.ext.isCurseForgeDist) {
+    tasks.named('compileJava', JavaCompile) {
+        source = files(
+                fileTree('src/main/java'),
+                fileTree(rootProject.file('common/src/main/java')),
+                fileTree(rootProject.file('common/src/curseforge/java')),
+                fileTree('src/curseforge/java')
+        )
+    }
+}
+
+dependencies {
+    implementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.12.1"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+
+    implementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
+
+    implementation "maven.modrinth:forge-config-api-port:$rootProject.forge_config_api_port_version"
+    include "maven.modrinth:forge-config-api-port:$rootProject.forge_config_api_port_version"
+
+    implementation "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
+    implementation "org.ladysnake.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
+    include "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
+    include "org.ladysnake.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
+
+    implementation "com.electronwill.night-config:core:3.9.0"
+    implementation "com.electronwill.night-config:toml:3.9.0"
+
+    compileOnly "com.terraformersmc:modmenu:$rootProject.modmenu_version"
+
+    implementation "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
+    include "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    dependsOn rootProject.tasks.named('verifyNativeAbi')
+
+    filesMatching('fabric.mod.json') {
+        expand version: project.version
+    }
+
+    from(rootProject.file('LICENSE')) {
+        rename { 'LICENSE' }
+    }
+
+    if (rootProject.ext.isCurseForgeDist) {
+        rootProject.ext.distributionResourceExcludes(delegate)
+    }
+}
+
+shadowJar {
+    configurations = [project.configurations.shadowBundle]
+    archiveClassifier = 'dev-shadow'
+    archiveFileName = "${releaseArchiveName}-dev-shadow.jar"
+    includeEmptyDirs = false
+    eachFile { details ->
+        def path = details.path
+        if (path == 'com/micaftic/morpher/mixin/client/BufferSourceMixin.class') {
+            details.exclude()
+        }
+        if (path.startsWith('net/minecraft/') &&
+                path != 'net/minecraft/client/renderer/MultiBufferSource.class' &&
+                path != 'net/minecraft/client/renderer/MultiBufferSource$BufferSource.class') {
+            details.exclude()
+        }
+    }
+}
+
+tasks.named('jar', Jar) {
+    archiveFileName = rootProject.ext.distributionArchiveName(releaseArchiveName)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(configurations.shadowBundle.collect { it.isDirectory() ? it : zipTree(it) })
+    doLast {
+    }
+}
