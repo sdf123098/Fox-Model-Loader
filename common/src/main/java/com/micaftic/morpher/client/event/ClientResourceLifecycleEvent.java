@@ -5,6 +5,8 @@ import com.micaftic.morpher.client.ClientModelManager;
 import com.micaftic.morpher.core.gpu.BlurStack;
 import com.micaftic.morpher.core.architectury.event.events.client.ClientPlayerEvent;
 import com.micaftic.morpher.core.gpu.GpuRenderPath;
+import com.micaftic.morpher.capability.ProjectileCapability;
+import com.micaftic.morpher.capability.VehicleCapability;
 import com.micaftic.morpher.capability.client.PlayerCapabilityClientStore;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
@@ -32,11 +34,15 @@ public final class ClientResourceLifecycleEvent {
         AudioStreamCache.clearAll(reason);
         BlurStack.disposeAll(reason);
         PlayerCapabilityClientStore.clear();
+        VehicleCapability.clear();
+        ProjectileCapability.clear();
         ENTITY_RENDER_DISPATCHER_CAPTURED_ENTITIES.clear();
     }
 
     private static void cleanupAfterWorldChange(String reason) {
         PlayerCapabilityClientStore.clear();
+        VehicleCapability.clear();
+        ProjectileCapability.clear();
         ClientModelManager.restorePersistedModelSelection();
         ENTITY_RENDER_DISPATCHER_CAPTURED_ENTITIES.clear();
     }

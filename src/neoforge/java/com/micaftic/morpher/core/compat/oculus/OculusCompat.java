@@ -2,11 +2,13 @@ package com.micaftic.morpher.core.compat.oculus;
 
 import net.neoforged.fml.ModList;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 
 public final class OculusCompat {
     private static final boolean SHADER_MOD_LOADED = isModLoaded("iris") || isModLoaded("oculus");
-    private static final IrisApiBridge IRIS_API = new IrisApiBridge();
+    private static final IrisApiBridge IRIS_API = SHADER_MOD_LOADED ? new IrisApiBridge() : null;
 
     private OculusCompat() {
     }
@@ -39,24 +41,25 @@ public final class OculusCompat {
     }
 
     private static final class IrisApiBridge {
-        private final Object instance;
-        private final Method isShaderPackInUse;
-        private final Method isRenderingShadowPass;
+        private final MethodHandle isShaderPackInUse;
+        private final MethodHandle isRenderingShadowPass;
 
         private IrisApiBridge() {
-            Object api = null;
-            Method shaderPackMethod = null;
-            Method shadowPassMethod = null;
+            MethodHandle shaderPackHandle = null;
+            MethodHandle shadowPassHandle = null;
             try {
                 Class<?> apiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-                api = apiClass.getMethod("getInstance").invoke(null);
-                shaderPackMethod = apiClass.getMethod("isShaderPackInUse");
-                shadowPassMethod = apiClass.getMethod("isRenderingShadowPass");
+                Object api = apiClass.getMethod("getInstance").invoke(null);
+                if (api != null) {
+                    MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                    MethodType boolNoArgs = MethodType.methodType(boolean.class);
+                    shaderPackHandle = lookup.findVirtual(apiClass, "isShaderPackInUse", boolNoArgs).bindTo(api);
+                    shadowPassHandle = lookup.findVirtual(apiClass, "isRenderingShadowPass", boolNoArgs).bindTo(api);
+                }
             } catch (Throwable ignored) {
             }
-            this.instance = api;
-            this.isShaderPackInUse = shaderPackMethod;
-            this.isRenderingShadowPass = shadowPassMethod;
+            this.isShaderPackInUse = shaderPackHandle;
+            this.isRenderingShadowPass = shadowPassHandle;
         }
 
         private boolean isShaderPackInUse() {
@@ -67,13 +70,12 @@ public final class OculusCompat {
             return invokeBoolean(this.isRenderingShadowPass);
         }
 
-        private boolean invokeBoolean(Method method) {
-            if (this.instance == null || method == null) {
+        private static boolean invokeBoolean(MethodHandle handle) {
+            if (handle == null) {
                 return false;
             }
             try {
-                Object result = method.invoke(this.instance);
-                return result instanceof Boolean value && value;
+                return (boolean) handle.invokeExact();
             } catch (Throwable t) {
                 return false;
             }

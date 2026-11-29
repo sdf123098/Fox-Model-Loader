@@ -3,8 +3,16 @@ package com.micaftic.morpher.client.gui;
 final class ModelPanelState {
     enum Tab {
         MODEL,
+        FAKE_PLAYERS,
         RESOURCE,
         SETTINGS
+    }
+
+    /** Sub-page of the resource section (boards 26-28). */
+    enum ResourcePage {
+        BROWSE,
+        SITES,
+        DOWNLOADS
     }
 
     enum ModelFilter {
@@ -33,6 +41,7 @@ final class ModelPanelState {
 
     enum SettingGroup {
         GENERAL,
+        APPEARANCE,
         RENDERING,
         PERFORMANCE,
         CACHE,
@@ -41,6 +50,12 @@ final class ModelPanelState {
     }
 
     Tab activeTab = Tab.MODEL;
+    ResourcePage resourcePage = ResourcePage.BROWSE;
+    String fakeSearchText = "";
+    String fakeTargetUuid = "";
+    String fakeTargetName = "";
+    boolean fakePickerOpen;
+    int fakeScroll;
     ModelFilter modelFilter = ModelFilter.ALL;
     SettingGroup settingGroup = SettingGroup.GENERAL;
     SecondaryPanel secondaryPanel = SecondaryPanel.NONE;
@@ -79,6 +94,12 @@ final class ModelPanelState {
     java.util.Map<String, Object> devSnapshot() {
         java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("activeTab", activeTab.name());
+        out.put("resourcePage", resourcePage.name());
+        out.put("fakeSearchText", fakeSearchText);
+        out.put("fakeTargetUuid", fakeTargetUuid);
+        out.put("fakeTargetName", fakeTargetName);
+        out.put("fakePickerOpen", fakePickerOpen);
+        out.put("fakeScroll", fakeScroll);
         out.put("modelFilter", modelFilter.name());
         out.put("settingGroup", settingGroup.name());
         out.put("secondaryPanel", secondaryPanel.name());
@@ -121,6 +142,7 @@ final class ModelPanelState {
             String v = e.getValue();
             switch (k) {
                 case "activeTab" -> requireEnum(Tab.class, v, k, errors);
+                case "resourcePage" -> requireEnum(ResourcePage.class, v, k, errors);
                 case "modelFilter" -> requireEnum(ModelFilter.class, v, k, errors);
                 case "pickerStyle" -> requireEnum(ModelPickerLayout.Style.class, v, k, errors);
                 case "settingGroup" -> requireEnum(SettingGroup.class, v, k, errors);
@@ -131,12 +153,13 @@ final class ModelPanelState {
                     }
                 }
                 case "multiSelectMode", "resourceMultiSelectMode", "compactPreviewExpanded",
-                     "pickerStylePinned", "resourceLoaded", "resourceLoading" -> requireBool(v, k, errors);
+                     "pickerStylePinned", "resourceLoaded", "resourceLoading", "fakePickerOpen" ->
+                        requireBool(v, k, errors);
                 case "modelScroll", "resourceScroll", "settingsScroll", "sitesScroll",
-                     "categoryScroll", "resourceRequestId" -> requireNonNegativeInt(v, k, errors);
+                     "categoryScroll", "resourceRequestId", "fakeScroll" -> requireNonNegativeInt(v, k, errors);
                 case "modelSearchText", "resourceSearchText", "siteEditText", "categoryEditText",
                      "selectedModelId", "selectedTextureId", "currentPath", "selectedResourceUrl",
-                     "selectedTaskId" -> {
+                     "selectedTaskId", "fakeSearchText", "fakeTargetUuid", "fakeTargetName" -> {
                     // 自由文本：无需校验（应用时截断）
                 }
                 default -> errors.add(k + " (unknown field)");
@@ -148,6 +171,12 @@ final class ModelPanelState {
         in.forEach((k, v) -> {
             switch (k) {
                 case "activeTab" -> activeTab = Tab.valueOf(v.toUpperCase(java.util.Locale.ROOT));
+                case "resourcePage" -> resourcePage = ResourcePage.valueOf(v.toUpperCase(java.util.Locale.ROOT));
+                case "fakeSearchText" -> fakeSearchText = clampDev(v);
+                case "fakeTargetUuid" -> fakeTargetUuid = clampDev(v);
+                case "fakeTargetName" -> fakeTargetName = clampDev(v);
+                case "fakeScroll" -> fakeScroll = Integer.parseInt(v);
+                case "fakePickerOpen" -> fakePickerOpen = Boolean.parseBoolean(v);
                 case "modelFilter" -> modelFilter = ModelFilter.valueOf(v.toUpperCase(java.util.Locale.ROOT));
                 case "settingGroup" -> settingGroup = SettingGroup.valueOf(v.toUpperCase(java.util.Locale.ROOT));
                 case "secondaryPanel" -> secondaryPanel = SecondaryPanel.valueOf(v.toUpperCase(java.util.Locale.ROOT));

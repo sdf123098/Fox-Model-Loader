@@ -296,7 +296,7 @@ public final class CapabilityEvent {
         if (!NetworkHandler.isPlayerConnected(receiver) || !YSMChannel.canSendToClient(receiver)) {
             return;
         }
-        VehicleModelCapability.get(entity).filter(VehicleModelCapability::isInitialized).ifPresent(vehicleModelCap ->
+        VehicleModelCapability.getIfPresent(entity).filter(VehicleModelCapability::isInitialized).ifPresent(vehicleModelCap ->
                 sendVehicleModelPacketToReceiver(entity, vehicleModelCap, receiver));
     }
 

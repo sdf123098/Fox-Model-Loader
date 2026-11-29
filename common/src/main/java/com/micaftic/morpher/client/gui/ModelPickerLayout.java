@@ -45,9 +45,9 @@ final class ModelPickerLayout {
      */
     static final float CARD_ASPECT = 90.0f / 52.0f;
     /** 名字条高度 = 卡高 × 该比例，并 clamp 到下面上下限。 */
-    static final float CARD_NAME_RATIO = 0.24f;
-    static final int CARD_NAME_MIN = 16;
-    static final int CARD_NAME_MAX = 34;
+    static final float CARD_NAME_RATIO = 0.12f;
+    static final int CARD_NAME_MIN = 14;
+    static final int CARD_NAME_MAX = 22;
     /** 卡间距与列表区四周留白。 */
     static final int CARD_GAP = 4;
     static final int CARD_MARGIN = 5;

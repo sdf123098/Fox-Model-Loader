@@ -158,7 +158,9 @@ class ModelPickerLayoutTest {
         // 卡高足够时命中最大值与比例值；卡高不足时让位给封面（下限不反超卡高）。
         assertEquals(ModelPickerLayout.CARD_NAME_MAX, ModelPickerLayout.nameBandH(100_000));
         assertEquals(ModelPickerLayout.CARD_NAME_MAX, ModelPickerLayout.nameBandH(500));
-        assertEquals(Math.round(80 * ModelPickerLayout.CARD_NAME_RATIO), ModelPickerLayout.nameBandH(80));
+        // 比例值低于下限时取下限：名字条在设计稿里是固定的一行高度。
+        assertEquals(Math.max(ModelPickerLayout.CARD_NAME_MIN,
+                Math.round(80 * ModelPickerLayout.CARD_NAME_RATIO)), ModelPickerLayout.nameBandH(80));
         for (int cellH : new int[]{20, 48, 100, 120, 160, 220, 400}) {
             int band = ModelPickerLayout.nameBandH(cellH);
             assertTrue(band >= 1, "band>=1 for cellH=" + cellH);
