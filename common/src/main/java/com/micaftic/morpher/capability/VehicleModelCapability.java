@@ -12,6 +12,10 @@ public class VehicleModelCapability {
         return com.micaftic.morpher.capability.fabric.VehicleModelCapabilityImpl.get(entity);
     }
 
+    public static Optional<VehicleModelCapability> getIfPresent(Entity entity) {
+        return com.micaftic.morpher.capability.fabric.VehicleModelCapabilityImpl.getIfPresent(entity);
+    }
+
     private String ownerModelId = "default";
 
     private String ownerTexture = "";

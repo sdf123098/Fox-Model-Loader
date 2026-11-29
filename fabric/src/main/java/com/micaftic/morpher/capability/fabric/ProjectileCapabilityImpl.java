@@ -21,10 +21,26 @@ public final class ProjectileCapabilityImpl {
         return get(projectile);
     }
 
+    private static final boolean IS_CLIENT = FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT;
+
     public static Optional<ProjectileCapability> get(Projectile projectile) {
-        if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT || !projectile.level().isClientSide()) {
+        if (!IS_CLIENT || projectile == null || !projectile.level().isClientSide()) {
             return Optional.empty();
         }
         return ProjectileCapabilityClientStore.get(projectile);
+    }
+
+    public static Optional<ProjectileCapability> getIfPresent(Entity entity) {
+        if (!(entity instanceof Projectile projectile)) {
+            return Optional.empty();
+        }
+        return getIfPresent(projectile);
+    }
+
+    public static Optional<ProjectileCapability> getIfPresent(Projectile projectile) {
+        if (!IS_CLIENT || projectile == null || !projectile.level().isClientSide()) {
+            return Optional.empty();
+        }
+        return ProjectileCapabilityClientStore.getIfPresent(projectile);
     }
 }

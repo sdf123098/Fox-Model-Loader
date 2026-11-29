@@ -2,6 +2,8 @@ package com.micaftic.morpher.mixin.client;
 
 import com.micaftic.morpher.YesSteveModel;
 import com.micaftic.morpher.client.event.ClientResourceLifecycleEvent;
+import com.micaftic.morpher.capability.ProjectileCapability;
+import com.micaftic.morpher.capability.VehicleCapability;
 import com.micaftic.morpher.client.renderer.CustomFishingHookRenderer;
 import com.micaftic.morpher.client.renderer.CustomVehicleRenderer;
 import com.micaftic.morpher.client.renderer.ModelPreviewRenderer;
@@ -65,25 +67,28 @@ public class EntityRenderDispatcherMixin {
         float partialTick = captured.partialTick();
         float entityYaw = entity.getYRot();
         int packedLight = captured.packedLight();
-        MultiBufferSource bufferSource = new SubmitMultiBufferSource(collector, poseStack);
         if (entity instanceof Projectile projectile) {
-            if (!ConfigPolicies.render().disableProjectileModel()) {
+            if (!ConfigPolicies.render().disableProjectileModel()
+                    && ProjectileCapability.getIfPresent(projectile).filter(c -> c.isModelInitialized() && c.isModelReady()).isPresent()) {
+                MultiBufferSource bufferSource = new SubmitMultiBufferSource(collector, poseStack);
                 if (projectile instanceof FishingHook fishingHook) {
-                    boolean shouldRenderVanilla = CustomFishingHookRenderer.tryRenderCustomHook(fishingHook, entityYaw, partialTick, poseStack, bufferSource, packedLight);
-                    return shouldRenderVanilla;
+                    return CustomFishingHookRenderer.tryRenderCustomHook(fishingHook, entityYaw, partialTick, poseStack, bufferSource, packedLight);
                 }
-                boolean shouldRenderVanilla = CustomProjectileRenderer.renderProjectile(projectile, entityYaw, partialTick, poseStack, bufferSource, packedLight);
-                return shouldRenderVanilla;
+                return CustomProjectileRenderer.renderProjectile(projectile, entityYaw, partialTick, poseStack, bufferSource, packedLight);
             }
         }
-        boolean maidVanilla = MaidEntityRenderer.tryRender(entity, entityYaw, partialTick, poseStack, bufferSource, collector, packedLight);
-        if (!maidVanilla) {
-            return false;
+        if (TouhouMaidCompat.isMaidEntity(entity)) {
+            MultiBufferSource bufferSource = new SubmitMultiBufferSource(collector, poseStack);
+            if (!MaidEntityRenderer.tryRender(entity, entityYaw, partialTick, poseStack, bufferSource, collector, packedLight)) {
+                return false;
+            }
         }
         if (!ConfigPolicies.render().disableVehicleModel()) {
             ModelPreviewRenderer.renderVehicleModel(entity, poseStack, partialTick);
-            boolean shouldRenderVanilla = CustomVehicleRenderer.renderVehicle(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
-            return shouldRenderVanilla;
+            if (VehicleCapability.getIfPresent(entity).filter(c -> c.isModelInitialized() && c.isModelReady()).isPresent()) {
+                MultiBufferSource bufferSource = new SubmitMultiBufferSource(collector, poseStack);
+                return CustomVehicleRenderer.renderVehicle(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+            }
         }
         return true;
     }
