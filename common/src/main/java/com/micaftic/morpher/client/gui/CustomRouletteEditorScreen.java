@@ -1,18 +1,23 @@
 package com.micaftic.morpher.client.gui;
 
+import com.micaftic.morpher.capability.PlayerCapability;
 import com.micaftic.morpher.client.animation.custom.CustomRouletteEntry;
 import com.micaftic.morpher.client.animation.custom.CustomRouletteGroup;
 import com.micaftic.morpher.client.animation.custom.CustomRouletteLayout;
 import com.micaftic.morpher.client.animation.custom.CustomRouletteStore;
+import com.micaftic.morpher.client.gui.design.FoxDraw;
+import com.micaftic.morpher.client.gui.design.FoxIcon;
+import com.micaftic.morpher.client.gui.design.FoxPalette;
+import com.micaftic.morpher.client.gui.design.FoxPanelScreen;
 import com.micaftic.morpher.client.model.ModelAssembly;
 import com.micaftic.morpher.config.GeneralConfig;
-import com.micaftic.morpher.core.gui.RoulettePanelStyle;
+import com.micaftic.morpher.core.gui.UnifiedRouletteScreen;
 import com.micaftic.morpher.resource.models.ModelProperties;
 import com.micaftic.morpher.util.data.OrderedStringMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -21,39 +26,48 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-public class CustomRouletteEditorScreen extends Screen {
-
-    private static final int ENTRY_H = 16;
-    private static final int PANEL_GAP = 10;
-    private static final int TOOL_GAP = 8;
+/**
+ * Custom roulette layout editor (board 20 of the UI design).
+ *
+ * <p>Two 431px columns on a {@link FoxPanelScreen} plate: the left column lists
+ * every animation the model ships with (with a live search field), the right
+ * column owns the pending layout - the root group plus the user's groups and
+ * their animations. Clicking a left row adds it to the selected group, clicking
+ * a right entry removes it, and the toolbar saves or reverts the layout through
+ * {@link CustomRouletteStore}. Behaviour is unchanged from the previous editor;
+ * only the chrome moved to the design kit.</p>
+ */
+public class CustomRouletteEditorScreen extends FoxPanelScreen {
+    private static final int ROW_H = 31;
+    private static final int COLUMN_GAP = 18;
+    private static final int FIELD_H = 22;
 
     private final String modelId;
     private final ModelAssembly modelAssembly;
     private final List<CustomRouletteEntry> availableAnimations;
+    private final List<CustomRouletteEntry> filteredAnimations = new ArrayList<>();
     private final List<CustomRouletteEntry> pendingRootEntries;
     private final List<MutableGroup> pendingGroups;
-    private final List<Hit> hits = new ArrayList<>();
 
     private int selectedGroupIndex = -1;
     private int leftScroll;
     private int rightScroll;
-    private int hoveredLeftIndex = -1;
-    private int hoveredRightIndex = -1;
-    private int hoveredRightKind;
-    private int hoveredRightExtra = -1;
+    private String query = "";
 
-    private int panelLeft;
-    private int panelTop;
-    private int panelRight;
-    private int panelBottom;
+    private int columnW;
     private int leftX;
     private int rightX;
+    private int headingY;
+    private int fieldY;
+    private int headerY;
     private int listTop;
     private int listBottom;
-    private int listW;
+
+    private EditBox search;
 
     private static class MutableGroup {
         String name;
@@ -64,16 +78,13 @@ public class CustomRouletteEditorScreen extends Screen {
         }
     }
 
-    private record Hit(int x, int y, int w, int h, Component tooltip, Runnable action) {
-    }
-
     public CustomRouletteEditorScreen(String modelId, ModelAssembly modelAssembly) {
         super(Component.translatable("gui.foxmodelloader.roulette.editor.title"));
-        this.modelId = modelId;
+        this.modelId = modelId == null ? "" : modelId;
         this.modelAssembly = modelAssembly;
         this.availableAnimations = buildAvailableAnimations();
 
-        CustomRouletteLayout existing = CustomRouletteStore.load(modelId);
+        CustomRouletteLayout existing = CustomRouletteStore.load(this.modelId);
         if (existing != null) {
             this.pendingRootEntries = new ArrayList<>(existing.rootEntries());
             this.pendingGroups = new ArrayList<>();
@@ -91,272 +102,255 @@ public class CustomRouletteEditorScreen extends Screen {
     private List<CustomRouletteEntry> buildAvailableAnimations() {
         List<CustomRouletteEntry> list = new ArrayList<>();
         ModelProperties props = modelAssembly.getModelData().getModelProperties();
-
         OrderedStringMap<String, String> rootAnims = props.getExtraAnimation();
         for (int i = 0; i < rootAnims.size(); i++) {
             String key = rootAnims.getKeyAt(i);
-            if (!key.startsWith("#")) {
-                list.add(new CustomRouletteEntry(key, "", i, rootAnims.getValueAt(i)));
-            }
+            if (!key.startsWith("#")) list.add(new CustomRouletteEntry(key, "", i, rootAnims.getValueAt(i)));
         }
-
         Map<String, OrderedStringMap<String, String>> classify = props.getExtraAnimationClassify();
         for (Map.Entry<String, OrderedStringMap<String, String>> entry : classify.entrySet()) {
             String category = entry.getKey();
             OrderedStringMap<String, String> subAnims = entry.getValue();
             for (int i = 0; i < subAnims.size(); i++) {
                 String key = subAnims.getKeyAt(i);
-                if (!key.startsWith("#")) {
-                    list.add(new CustomRouletteEntry(key, category, i, subAnims.getValueAt(i)));
-                }
+                if (!key.startsWith("#")) list.add(new CustomRouletteEntry(key, category, i, subAnims.getValueAt(i)));
             }
         }
-
         return list;
     }
 
     @Override
     protected void init() {
+        relayout();
         clearWidgets();
-        layout();
+        this.columnW = Math.max(120, (bodyRight() - bodyLeft() - COLUMN_GAP) / 2);
+        this.leftX = bodyLeft();
+        this.rightX = bodyLeft() + columnW + COLUMN_GAP;
+        this.headingY = panelY + (compact ? 64 : 102);
+        this.fieldY = panelY + (compact ? 82 : 124);
+        this.headerY = panelY + (compact ? 108 : 165);
+        this.listTop = panelY + (compact ? 124 : 184);
+        this.listBottom = panelY + panelH - (compact ? 12 : 20);
+
+        this.subtitle = Component.translatable("gui.foxmodelloader.roulette.editor.subtitle", modelId);
+
+        this.search = new EditBox(this.font, leftX + 24, fieldY + 7, columnW - 32, 10,
+                Component.translatable("gui.foxmodelloader.roulette.editor.search"));
+        this.search.setBordered(false);
+        this.search.setMaxLength(48);
+        this.search.setTextColor(FoxPalette.TEXT);
+        this.search.setHint(Component.translatable("gui.foxmodelloader.roulette.editor.search"));
+        this.search.setResponder(text -> {
+            this.query = text;
+            applyFilter();
+        });
+        this.search.setValue(query);
+        applyFilter();
+        addRenderableWidget(this.search);
     }
 
-    private void layout() {
-        int w = Math.min(this.width - 28, 720);
-        int h = Math.min(this.height - 28, 390);
-        panelLeft = (this.width - w) / 2;
-        panelTop = (this.height - h) / 2;
-        panelRight = panelLeft + w;
-        panelBottom = panelTop + h;
-
-        int innerLeft = panelLeft + 10;
-        int innerRight = panelRight - 10;
-        listTop = panelTop + 48;
-        listBottom = panelBottom - 42;
-        listW = Math.max(90, (innerRight - innerLeft - PANEL_GAP) / 2);
-        leftX = innerLeft;
-        rightX = innerLeft + listW + PANEL_GAP;
+    private List<Tool> tools() {
+        return List.of(
+                Tool.of(FoxIcon.ARROW_LEFT, Component.translatable("gui.back"), this::backToRoulette),
+                Tool.of(FoxIcon.PLUS, Component.translatable("gui.foxmodelloader.roulette.editor.new_group"),
+                        this::createNewGroup),
+                Tool.of(FoxIcon.TRASH, Component.translatable("gui.foxmodelloader.roulette.editor.delete_group"),
+                        this::deleteSelectedGroup),
+                Tool.of(FoxIcon.REFRESH_CW, Component.translatable("gui.foxmodelloader.roulette.editor.revert"),
+                        this::revertLayout),
+                Tool.gap(FoxIcon.SAVE, Component.translatable("gui.foxmodelloader.roulette.editor.save"),
+                        this::saveLayout),
+                Tool.of(FoxIcon.SLIDERS_HORIZONTAL,
+                        Component.translatable("gui.foxmodelloader.roulette.settings.title"), this::openSettings));
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
-        GuiGraphicsExtractor g = extractor;
-        hits.clear();
-        layout();
-        g.fill(0, 0, this.width, this.height, RoulettePanelStyle.BG);
-
-        RoulettePanelStyle.glassPanel(g, panelLeft, panelTop, panelRight - panelLeft, panelBottom - panelTop);
-        g.fill(panelLeft, panelTop, panelRight, panelTop + 18, RoulettePanelStyle.PANEL_ACTIVE);
-        RoulettePanelStyle.drawCentered(g, this.font, this.title, this.width / 2, panelTop + 5, RoulettePanelStyle.TEXT);
-
-        String target = selectedGroupIndex >= 0 && selectedGroupIndex < pendingGroups.size()
-                ? pendingGroups.get(selectedGroupIndex).name
-                : Component.translatable("gui.foxmodelloader.roulette.editor.root_label").getString();
-        RoulettePanelStyle.drawCentered(g, this.font,
-                Component.literal(RoulettePanelStyle.trim(this.font, "[ " + target + " ]", panelRight - panelLeft - 24)),
-                this.width / 2, panelTop + 28, 0xFFFFC857);
-
-        renderListShell(g, leftX, listTop, listW, listBottom - listTop,
-                Component.translatable("gui.foxmodelloader.roulette.editor.available"));
-        renderListShell(g, rightX, listTop, listW, listBottom - listTop,
-                Component.translatable("gui.foxmodelloader.roulette.editor.custom_layout"));
-        renderLeftList(g, mouseX, mouseY, leftX, listTop + 18, listW, listBottom - listTop - 18);
-        renderRightList(g, mouseX, mouseY, rightX, listTop + 18, listW, listBottom - listTop - 18);
-        renderToolbar(g, mouseX, mouseY);
-        renderTooltip(g, mouseX, mouseY);
-
-        super.extractRenderState(extractor, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        relayout();
+        drawPlate(g, mouseX, mouseY, tools());
+        renderColumns(g, mouseX, mouseY);
+        renderLeftList(g, mouseX, mouseY);
+        renderRightList(g, mouseX, mouseY);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        drawTooltip(g, mouseX, mouseY);
     }
 
-    private void renderListShell(GuiGraphicsExtractor g, int x, int y, int w, int h, Component title) {
-        RoulettePanelStyle.secondaryGlassPanel(g, x, y, w, h);
-        g.fill(x, y, x + w, y + 16, RoulettePanelStyle.PANEL_ACTIVE);
-        g.text(this.font, Component.literal(RoulettePanelStyle.trim(this.font, title.getString(), w - 10)),
-                x + 5, y + 5, RoulettePanelStyle.TEXT, false);
+    @Override
+    protected void onPrimary() {
+        // Board 20 has no primary action: saving lives on the toolbar.
     }
 
-    private void renderLeftList(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, int h) {
-        hoveredLeftIndex = -1;
+    @Override
+    protected boolean isPrimaryVisible() {
+        return false;
+    }
+
+    // ---- Columns -----------------------------------------------------------
+
+    private void renderColumns(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        renderColumnHead(g, leftX, Component.translatable("gui.foxmodelloader.roulette.editor.available"),
+                Component.translatable("gui.foxmodelloader.roulette.editor.column_animation"));
+        renderColumnHead(g, rightX, Component.translatable("gui.foxmodelloader.roulette.editor.custom_layout"),
+                Component.translatable("gui.foxmodelloader.roulette.editor.column_group_animation"));
+
+        FoxDraw.fill(g, leftX, fieldY, columnW, FIELD_H, FoxPalette.SURFACE_2);
+        FoxDraw.outline(g, leftX, fieldY, columnW, FIELD_H, FoxPalette.OUTLINE);
+        FoxDraw.icon(g, FoxIcon.SEARCH, leftX + 8, fieldY + 6, 10, FoxPalette.TEXT_FAINT);
+
+        boolean hover = inside(mouseX, mouseY, rightX, fieldY, columnW, FIELD_H);
+        FoxDraw.dropdown(g, this.font,
+                Component.translatable("gui.foxmodelloader.roulette.editor.group", targetGroupName()), rightX,
+                fieldY, columnW, FIELD_H, hover, false);
+        hit(rightX, fieldY, columnW, FIELD_H, null, this::cycleTargetGroup);
+    }
+
+    private void renderColumnHead(GuiGraphicsExtractor g, int x, Component heading, Component column) {
+        FoxDraw.textScaled(g, this.font, heading, x, headingY, 1.25f, FoxPalette.TEXT);
+        FoxDraw.text(g, this.font, column, x, headerY, FoxPalette.TEXT_FAINT);
+        FoxDraw.hline(g, x, headerY + 13, columnW, FoxPalette.DIVIDER);
+    }
+
+    // ---- Lists -------------------------------------------------------------
+
+    private void renderLeftList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        int viewH = listBottom - listTop;
+        int contentH = filteredAnimations.size() * ROW_H;
+        leftScroll = Mth.clamp(leftScroll, 0, Math.max(0, contentH - viewH));
         Set<String> added = addedKeys();
-        leftScroll = Mth.clamp(leftScroll, 0, maxLeftScroll(h));
-
-        g.enableScissor(x, y, x + w, y + h);
-        for (int i = 0; i < availableAnimations.size(); i++) {
-            int rowY = y + i * ENTRY_H - leftScroll;
-            if (rowY < y - ENTRY_H || rowY >= y + h) {
-                continue;
-            }
-            CustomRouletteEntry entry = availableAnimations.get(i);
-            boolean hover = RoulettePanelStyle.inside(mouseX, mouseY, x, rowY, w, ENTRY_H);
-            if (hover) {
-                hoveredLeftIndex = i;
-            }
+        beginScroll(g, leftX, listTop, columnW, viewH);
+        for (int i = 0; i < filteredAnimations.size(); i++) {
+            int rowY = listTop + i * ROW_H - leftScroll;
+            if (rowY + ROW_H <= listTop || rowY >= listBottom) continue;
+            CustomRouletteEntry entry = filteredAnimations.get(i);
             boolean alreadyAdded = added.contains(keyOf(entry));
-            int bg = hover ? RoulettePanelStyle.PANEL_HOVER : alreadyAdded ? 0x44282828 : 0x55303030;
-            RoulettePanelStyle.fill(g, x + 3, rowY + 1, w - 6, ENTRY_H - 2, bg);
-            String label = listLabel(entry);
-            int color = alreadyAdded ? RoulettePanelStyle.MUTED : RoulettePanelStyle.TEXT;
-            g.text(this.font, Component.literal(RoulettePanelStyle.trim(this.font, label, w - 14)),
-                    x + 7, rowY + 5, color, false);
+            boolean hover = !alreadyAdded && inside(mouseX, mouseY, leftX, rowY, columnW, ROW_H);
+            drawRow(g, leftX, rowY, hover, false);
+            FoxDraw.text(g, this.font,
+                    Component.literal(FoxDraw.ellipsize(this.font, listLabel(entry), columnW - 26)), leftX + 10,
+                    rowY + 11, alreadyAdded ? FoxPalette.TEXT_FAINT : FoxPalette.TEXT);
+            if (!alreadyAdded) {
+                final int index = i;
+                hit(leftX, rowY, columnW, ROW_H, null, () -> addAnimation(index));
+            }
         }
-        g.disableScissor();
-        renderScrollbar(g, x + w - 3, y, h, leftScroll, maxLeftScroll(h), availableAnimations.size() * ENTRY_H);
+        endScroll(g);
+        drawScrollbar(g, leftX + columnW - 4, listTop, viewH, leftScroll, contentH);
     }
 
-    private void renderRightList(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, int h) {
-        hoveredRightIndex = -1;
-        hoveredRightKind = 0;
-        hoveredRightExtra = -1;
-        rightScroll = Mth.clamp(rightScroll, 0, maxRightScroll(h));
-
-        g.enableScissor(x, y, x + w, y + h);
-        int logical = 0;
-        logical = renderRootSection(g, mouseX, mouseY, x, y, w, h, logical);
+    private void renderRightList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        int viewH = listBottom - listTop;
+        int contentH = rightContentHeight();
+        rightScroll = Mth.clamp(rightScroll, 0, Math.max(0, contentH - viewH));
+        beginScroll(g, rightX, listTop, columnW, viewH);
+        int logical = renderRootRows(g, mouseX, mouseY, 0);
         for (int groupIndex = 0; groupIndex < pendingGroups.size(); groupIndex++) {
-            logical = renderGroupSection(g, mouseX, mouseY, x, y, w, h, logical, groupIndex);
+            logical = renderGroupRows(g, mouseX, mouseY, logical, groupIndex);
         }
-        g.disableScissor();
-        renderScrollbar(g, x + w - 3, y, h, rightScroll, maxRightScroll(h), rightContentHeight());
+        endScroll(g);
+        drawScrollbar(g, rightX + columnW - 4, listTop, viewH, rightScroll, contentH);
     }
 
-    private int renderRootSection(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, int h, int logical) {
-        int rowY = y + logical * ENTRY_H - rightScroll;
-        boolean hover = RoulettePanelStyle.inside(mouseX, mouseY, x, rowY, w, ENTRY_H);
-        if (rowY >= y - ENTRY_H && rowY < y + h) {
-            if (hover) {
-                hoveredRightKind = 4;
-                hoveredRightIndex = -1;
-            }
-            int bg = selectedGroupIndex < 0 ? RoulettePanelStyle.PANEL_ACTIVE : hover ? RoulettePanelStyle.PANEL_HOVER : 0x55303030;
-            RoulettePanelStyle.fill(g, x + 3, rowY + 1, w - 6, ENTRY_H - 2, bg);
-            g.text(this.font, Component.literal("[Root]"), x + 7, rowY + 5,
-                    selectedGroupIndex < 0 ? 0xFFFFFFFF : 0xFFFFC857, false);
+    private int renderRootRows(GuiGraphicsExtractor g, int mouseX, int mouseY, int logical) {
+        int rowY = rowTop(logical);
+        if (rowVisible(rowY)) {
+            boolean selected = selectedGroupIndex < 0;
+            boolean hover = inside(mouseX, mouseY, rightX, rowY, columnW, ROW_H);
+            drawRow(g, rightX, rowY, hover, selected);
+            FoxDraw.text(g, this.font, Component.translatable("gui.foxmodelloader.roulette.path.root"),
+                    rightX + 10, rowY + 11, selected ? FoxPalette.ACCENT : FoxPalette.TEXT);
+            hit(rightX, rowY, columnW, ROW_H, null, () -> selectedGroupIndex = -1);
         }
         logical++;
-
         for (int i = 0; i < pendingRootEntries.size(); i++) {
-            rowY = y + logical * ENTRY_H - rightScroll;
-            if (rowY >= y - ENTRY_H && rowY < y + h) {
-                hover = RoulettePanelStyle.inside(mouseX, mouseY, x, rowY, w, ENTRY_H);
-                if (hover) {
-                    hoveredRightKind = 1;
-                    hoveredRightIndex = i;
-                }
-                RoulettePanelStyle.fill(g, x + 9, rowY + 1, w - 12, ENTRY_H - 2,
-                        hover ? RoulettePanelStyle.RED_SOFT : 0x44303030);
-                g.text(this.font, Component.literal(RoulettePanelStyle.trim(this.font, listLabel(pendingRootEntries.get(i)), w - 24)),
-                        x + 14, rowY + 5, hover ? 0xFFFFD8D8 : RoulettePanelStyle.TEXT, false);
+            int entryY = rowTop(logical);
+            if (rowVisible(entryY)) {
+                boolean hover = inside(mouseX, mouseY, rightX, entryY, columnW, ROW_H);
+                drawRow(g, rightX, entryY, hover, false);
+                FoxDraw.text(g, this.font, Component.literal(FoxDraw.ellipsize(this.font,
+                                listLabel(pendingRootEntries.get(i)), columnW - 40)), rightX + 22, entryY + 11,
+                        FoxPalette.TEXT_SOFT);
+                FoxDraw.icon(g, FoxIcon.X, rightX + columnW - 18, entryY + 11, 8,
+                        hover ? FoxPalette.DANGER : FoxPalette.TEXT_FAINT);
+                final int index = i;
+                hit(rightX, entryY, columnW, ROW_H, null, () -> pendingRootEntries.remove(index));
             }
             logical++;
         }
         return logical;
     }
 
-    private int renderGroupSection(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, int h, int logical, int groupIndex) {
+    private int renderGroupRows(GuiGraphicsExtractor g, int mouseX, int mouseY, int logical, int groupIndex) {
         MutableGroup group = pendingGroups.get(groupIndex);
-        int rowY = y + logical * ENTRY_H - rightScroll;
-        boolean hover = RoulettePanelStyle.inside(mouseX, mouseY, x, rowY, w, ENTRY_H);
-        if (rowY >= y - ENTRY_H && rowY < y + h) {
-            if (hover) {
-                hoveredRightKind = 2;
-                hoveredRightIndex = groupIndex;
-            }
-            int bg = groupIndex == selectedGroupIndex ? RoulettePanelStyle.PANEL_ACTIVE : hover ? RoulettePanelStyle.PANEL_HOVER : 0x55303030;
-            RoulettePanelStyle.fill(g, x + 3, rowY + 1, w - 6, ENTRY_H - 2, bg);
-            String label = "[#" + group.name + "]";
-            g.text(this.font, Component.literal(RoulettePanelStyle.trim(this.font, label, w - 14)),
-                    x + 7, rowY + 5, groupIndex == selectedGroupIndex ? 0xFFFFFFFF : 0xFFFFC857, false);
+        int rowY = rowTop(logical);
+        if (rowVisible(rowY)) {
+            boolean selected = groupIndex == selectedGroupIndex;
+            boolean hover = inside(mouseX, mouseY, rightX, rowY, columnW, ROW_H);
+            drawRow(g, rightX, rowY, hover, selected);
+            FoxDraw.text(g, this.font, Component.literal("#" + group.name), rightX + 10, rowY + 11,
+                    selected ? FoxPalette.ACCENT : FoxPalette.TEXT);
+            hit(rightX, rowY, columnW, ROW_H, null, () -> selectedGroupIndex = groupIndex);
         }
         logical++;
-
         for (int i = 0; i < group.animations.size(); i++) {
-            rowY = y + logical * ENTRY_H - rightScroll;
-            if (rowY >= y - ENTRY_H && rowY < y + h) {
-                hover = RoulettePanelStyle.inside(mouseX, mouseY, x, rowY, w, ENTRY_H);
-                if (hover) {
-                    hoveredRightKind = 3;
-                    hoveredRightIndex = i;
-                    hoveredRightExtra = groupIndex;
-                }
-                RoulettePanelStyle.fill(g, x + 9, rowY + 1, w - 12, ENTRY_H - 2,
-                        hover ? RoulettePanelStyle.RED_SOFT : 0x44303030);
-                g.text(this.font, Component.literal(RoulettePanelStyle.trim(this.font, listLabel(group.animations.get(i)), w - 24)),
-                        x + 14, rowY + 5, hover ? 0xFFFFD8D8 : RoulettePanelStyle.TEXT, false);
+            int entryY = rowTop(logical);
+            if (rowVisible(entryY)) {
+                boolean hover = inside(mouseX, mouseY, rightX, entryY, columnW, ROW_H);
+                drawRow(g, rightX, entryY, hover, false);
+                FoxDraw.text(g, this.font, Component.literal(FoxDraw.ellipsize(this.font,
+                                listLabel(group.animations.get(i)), columnW - 40)), rightX + 22, entryY + 11,
+                        FoxPalette.TEXT_SOFT);
+                FoxDraw.icon(g, FoxIcon.X, rightX + columnW - 18, entryY + 11, 8,
+                        hover ? FoxPalette.DANGER : FoxPalette.TEXT_FAINT);
+                final int index = i;
+                hit(rightX, entryY, columnW, ROW_H, null, () -> group.animations.remove(index));
             }
             logical++;
         }
         return logical;
     }
 
-    private void renderToolbar(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        int buttons = 5;
-        int totalW = buttons * RoulettePanelStyle.ICON + (buttons - 1) * TOOL_GAP;
-        int x = this.width / 2 - totalW / 2;
-        int y = panelBottom - 28;
-        renderIconButton(g, mouseX, mouseY, x, y, RoulettePanelStyle.Glyph.CREATE,
-                Component.translatable("gui.foxmodelloader.roulette.editor.new_group"), this::createNewGroup, true);
-        x += RoulettePanelStyle.ICON + TOOL_GAP;
-        renderIconButton(g, mouseX, mouseY, x, y, RoulettePanelStyle.Glyph.DELETE,
-                Component.translatable("gui.foxmodelloader.roulette.editor.delete_group"), this::deleteSelectedGroup,
-                selectedGroupIndex >= 0 && selectedGroupIndex < pendingGroups.size());
-        x += RoulettePanelStyle.ICON + TOOL_GAP;
-        renderIconButton(g, mouseX, mouseY, x, y, RoulettePanelStyle.Glyph.SAVE,
-                Component.translatable("gui.foxmodelloader.roulette.editor.save"), this::saveLayout, true);
-        x += RoulettePanelStyle.ICON + TOOL_GAP;
-        renderIconButton(g, mouseX, mouseY, x, y, RoulettePanelStyle.Glyph.RELOAD,
-                Component.translatable("gui.foxmodelloader.roulette.editor.revert"), this::revertLayout, true);
-        x += RoulettePanelStyle.ICON + TOOL_GAP;
-        renderIconButton(g, mouseX, mouseY, x, y, RoulettePanelStyle.Glyph.CLOSE,
-                Component.translatable("gui.back"), this::onClose, true);
+    private int rowTop(int logical) {
+        return listTop + logical * ROW_H - rightScroll;
     }
 
-    private void renderIconButton(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y,
-                                  RoulettePanelStyle.Glyph glyph, Component tooltip, Runnable action, boolean active) {
-        RoulettePanelStyle.iconButton(g, mouseX, mouseY, x, y, glyph, active);
-        if (active) {
-            hits.add(new Hit(x, y, RoulettePanelStyle.ICON, RoulettePanelStyle.ICON, tooltip, action));
+    private boolean rowVisible(int rowY) {
+        return rowY + ROW_H > listTop && rowY < listBottom;
+    }
+
+    private void drawRow(GuiGraphicsExtractor g, int x, int y, boolean hover, boolean selected) {
+        if (selected) {
+            FoxDraw.fill(g, x, y, columnW, ROW_H, FoxPalette.ACCENT_WASH);
+            FoxDraw.fill(g, x, y, 2, ROW_H, FoxPalette.ACCENT);
+        } else if (hover) {
+            FoxDraw.fill(g, x, y, columnW, ROW_H, FoxPalette.SURFACE_3);
         }
+        FoxDraw.hline(g, x, y + ROW_H - 1, columnW, FoxPalette.DIVIDER);
     }
 
-    private void renderTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        for (Hit hit : hits) {
-            if (!RoulettePanelStyle.inside(mouseX, mouseY, hit.x, hit.y, hit.w, hit.h)) {
-                continue;
+    private void drawScrollbar(GuiGraphicsExtractor g, int x, int y, int viewH, int scroll, int contentH) {
+        if (contentH <= viewH || viewH <= 0) return;
+        float ratio = (float) viewH / contentH;
+        float thumb = (float) scroll / Math.max(1, contentH - viewH);
+        FoxDraw.scrollbar(g, x, y, viewH, thumb, ratio, false);
+    }
+
+    // ---- Data helpers ------------------------------------------------------
+
+    private void applyFilter() {
+        String needle = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        filteredAnimations.clear();
+        for (CustomRouletteEntry entry : availableAnimations) {
+            if (needle.isEmpty() || listLabel(entry).toLowerCase(Locale.ROOT).contains(needle)) {
+                filteredAnimations.add(entry);
             }
-            String text = hit.tooltip.getString();
-            if (text.isBlank()) {
-                return;
-            }
-            int tw = Math.min(220, this.font.width(text) + 10);
-            int tx = Math.min(mouseX + 10, this.width - tw - 4);
-            int ty = Math.min(mouseY + 10, this.height - 18);
-            RoulettePanelStyle.fill(g, tx, ty, tw, 16, 0xEE101010);
-            RoulettePanelStyle.border(g, tx, ty, tw, 16, 0x88FFFFFF);
-            g.text(this.font, Component.literal(RoulettePanelStyle.trim(this.font, text, tw - 8)),
-                    tx + 5, ty + 5, 0xFFFFFFFF, false);
-            return;
         }
-    }
-
-    private void renderScrollbar(GuiGraphicsExtractor g, int x, int y, int h, int scroll, int maxScroll, int contentH) {
-        if (maxScroll <= 0) {
-            return;
-        }
-        int thumbH = Math.max(16, h * h / Math.max(1, contentH));
-        int thumbY = y + (h - thumbH) * scroll / Math.max(1, maxScroll);
-        RoulettePanelStyle.fill(g, x, thumbY, 1, thumbH, 0xB8FFFFFF);
+        leftScroll = 0;
     }
 
     private Set<String> addedKeys() {
         Set<String> added = new HashSet<>();
-        for (CustomRouletteEntry entry : pendingRootEntries) {
-            added.add(keyOf(entry));
-        }
-        for (MutableGroup group : pendingGroups) {
-            for (CustomRouletteEntry entry : group.animations) {
-                added.add(keyOf(entry));
-            }
-        }
+        for (CustomRouletteEntry entry : pendingRootEntries) added.add(keyOf(entry));
+        for (MutableGroup group : pendingGroups) for (CustomRouletteEntry entry : group.animations) added.add(keyOf(entry));
         return added;
     }
 
@@ -366,10 +360,7 @@ public class CustomRouletteEditorScreen extends Screen {
 
     private String listLabel(CustomRouletteEntry entry) {
         String label = localizedLabel(entry);
-        if (StringUtils.isNotBlank(entry.category())) {
-            return "[" + entry.category() + "] " + label;
-        }
-        return label;
+        return StringUtils.isNotBlank(entry.category()) ? "[" + entry.category() + "] " + label : label;
     }
 
     private String localizedLabel(CustomRouletteEntry entry) {
@@ -379,33 +370,44 @@ public class CustomRouletteEditorScreen extends Screen {
         return ModelMetadataPresenter.getLocalizedModelString(modelAssembly, path, entry.displayLabel());
     }
 
-    private int maxLeftScroll(int h) {
-        return Math.max(0, availableAnimations.size() * ENTRY_H - h);
-    }
-
     private int rightContentHeight() {
         int rows = 1 + pendingRootEntries.size();
-        for (MutableGroup group : pendingGroups) {
-            rows += 1 + group.animations.size();
-        }
-        return rows * ENTRY_H;
+        for (MutableGroup group : pendingGroups) rows += 1 + group.animations.size();
+        return rows * ROW_H;
     }
 
-    private int maxRightScroll(int h) {
-        return Math.max(0, rightContentHeight() - h);
+    private String targetGroupName() {
+        if (selectedGroupIndex >= 0 && selectedGroupIndex < pendingGroups.size()) {
+            return pendingGroups.get(selectedGroupIndex).name;
+        }
+        return Component.translatable("gui.foxmodelloader.roulette.path.root").getString();
     }
+
+    private void cycleTargetGroup() {
+        selectedGroupIndex = selectedGroupIndex + 1 < pendingGroups.size() ? selectedGroupIndex + 1 : -1;
+    }
+
+    private void addAnimation(int index) {
+        if (index < 0 || index >= filteredAnimations.size()) return;
+        CustomRouletteEntry entry = filteredAnimations.get(index);
+        if (addedKeys().contains(keyOf(entry))) return;
+        if (selectedGroupIndex < 0) pendingRootEntries.add(entry);
+        else if (selectedGroupIndex < pendingGroups.size()) pendingGroups.get(selectedGroupIndex).animations.add(entry);
+    }
+
+    // ---- Actions -----------------------------------------------------------
 
     private void saveLayout() {
         List<CustomRouletteGroup> groups = new ArrayList<>();
         for (MutableGroup group : pendingGroups) {
             groups.add(new CustomRouletteGroup(group.name, new ArrayList<>(group.animations)));
         }
-        CustomRouletteLayout layout = new CustomRouletteLayout(modelId, new ArrayList<>(pendingRootEntries), groups);
-        CustomRouletteStore.save(layout);
+        CustomRouletteStore.save(new CustomRouletteLayout(modelId, new ArrayList<>(pendingRootEntries), groups));
         try {
             GeneralConfig.ROULETTE_CONTENT_MODE.set(GeneralConfig.RouletteContentMode.CUSTOM);
         } catch (Exception ignored) {
         }
+        UnifiedRouletteScreen.invalidateLayoutCache();
         LocalPlayer player = minecraft != null ? minecraft.player : null;
         if (player != null) {
             player.sendSystemMessage(Component.translatable("message.foxmodelloader.roulette.editor.saved"));
@@ -422,6 +424,7 @@ public class CustomRouletteEditorScreen extends Screen {
             GeneralConfig.ROULETTE_CONTENT_MODE.set(GeneralConfig.RouletteContentMode.ORIGINAL);
         } catch (Exception ignored) {
         }
+        UnifiedRouletteScreen.invalidateLayoutCache();
         LocalPlayer player = minecraft != null ? minecraft.player : null;
         if (player != null) {
             player.sendSystemMessage(Component.translatable("message.foxmodelloader.roulette.editor.reverted"));
@@ -430,9 +433,9 @@ public class CustomRouletteEditorScreen extends Screen {
     }
 
     private void createNewGroup() {
-        String groupName = "Group" + (pendingGroups.size() + 1);
-        pendingGroups.add(new MutableGroup(groupName));
+        pendingGroups.add(new MutableGroup("Group" + (pendingGroups.size() + 1)));
         selectedGroupIndex = pendingGroups.size() - 1;
+        rightScroll = 0;
     }
 
     private void deleteSelectedGroup() {
@@ -442,67 +445,43 @@ public class CustomRouletteEditorScreen extends Screen {
         }
     }
 
-    private void addSelectedAnimation() {
-        if (hoveredLeftIndex < 0 || hoveredLeftIndex >= availableAnimations.size()) {
-            return;
-        }
-        CustomRouletteEntry entry = availableAnimations.get(hoveredLeftIndex);
-        if (addedKeys().contains(keyOf(entry))) {
-            return;
-        }
-        if (selectedGroupIndex < 0) {
-            pendingRootEntries.add(entry);
-        } else if (selectedGroupIndex < pendingGroups.size()) {
-            pendingGroups.get(selectedGroupIndex).animations.add(entry);
-        }
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean flag) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        for (Hit hit : hits) {
-            if (RoulettePanelStyle.inside(mouseX, mouseY, hit.x, hit.y, hit.w, hit.h)) {
-                hit.action.run();
-                return true;
+    private void backToRoulette() {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player != null) {
+            java.util.Optional<PlayerCapability> capability = PlayerCapability.get(player);
+            if (capability.isPresent()) {
+                com.micaftic.morpher.util.InputUtil.setScreen(new UnifiedRouletteScreen(modelId, modelAssembly, capability.get()));
+                return;
             }
         }
-
-        if (hoveredLeftIndex >= 0) {
-            addSelectedAnimation();
-            return true;
-        }
-        if (hoveredRightKind == 4) {
-            selectedGroupIndex = -1;
-            return true;
-        }
-        if (hoveredRightKind == 2 && hoveredRightIndex >= 0 && hoveredRightIndex < pendingGroups.size()) {
-            selectedGroupIndex = hoveredRightIndex;
-            return true;
-        }
-        if (hoveredRightKind == 1 && hoveredRightIndex >= 0 && hoveredRightIndex < pendingRootEntries.size()) {
-            pendingRootEntries.remove(hoveredRightIndex);
-            return true;
-        }
-        if (hoveredRightKind == 3 && hoveredRightExtra >= 0 && hoveredRightExtra < pendingGroups.size()
-                && hoveredRightIndex >= 0 && hoveredRightIndex < pendingGroups.get(hoveredRightExtra).animations.size()) {
-            pendingGroups.get(hoveredRightExtra).animations.remove(hoveredRightIndex);
-            return true;
-        }
-
-        return super.mouseClicked(event, flag);
+        onClose();
     }
+
+    private void openSettings() {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+        PlayerCapability.get(player).ifPresent(capability -> com.micaftic.morpher.util.InputUtil.setScreen(
+                new UnifiedRouletteScreen.RouletteSettingsPanel(modelId, modelAssembly, capability,
+                        targetGroupName())));
+    }
+
+    // ---- Input -------------------------------------------------------------
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int bodyTop = listTop + 18;
-        int bodyH = listBottom - listTop - 18;
-        if (RoulettePanelStyle.inside(mouseX, mouseY, leftX, bodyTop, listW, bodyH)) {
-            leftScroll = Mth.clamp(leftScroll - (int) (scrollY * ENTRY_H), 0, maxLeftScroll(bodyH));
+        int viewH = listBottom - listTop;
+        if (inside(mouseX, mouseY, leftX, listTop, columnW, viewH)) {
+            leftScroll = Mth.clamp(leftScroll - (int) (scrollY * ROW_H), 0,
+                    Math.max(0, filteredAnimations.size() * ROW_H - viewH));
             return true;
         }
-        if (RoulettePanelStyle.inside(mouseX, mouseY, rightX, bodyTop, listW, bodyH)) {
-            rightScroll = Mth.clamp(rightScroll - (int) (scrollY * ENTRY_H), 0, maxRightScroll(bodyH));
+        if (inside(mouseX, mouseY, rightX, listTop, columnW, viewH)) {
+            rightScroll = Mth.clamp(rightScroll - (int) (scrollY * ROW_H), 0,
+                    Math.max(0, rightContentHeight() - viewH));
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
