@@ -1,0 +1,118 @@
+# Fox Model Loader: Revival 2.0 §10 CI / Regression Gate
+# One repository now builds both loaders. A single checkout runs:
+#   python regressions (per loader) -> :fabric:build + :neoforge:build -> artifact smoke
+# for the native distribution and again for the CurseForge distribution.
+name: CI
+
+on:
+  push:
+    branches: ['main', '26.3', '26.2', '26.1.2', '1.21.1']
+  pull_request:
+    branches: ['main', '26.3', '26.2', '26.1.2', '1.21.1']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref_name }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.loader }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - loader: fabric
+            gradle_module: ':fabric'
+            jar_glob: 'fabric/build/libs/fox-model-loader-revival-*-fa26.3.jar'
+            curseforge_glob: 'fabric/build/libs/fox-model-loader-revival-*-fa26.3-curseforge.jar'
+            mod_meta: 'fabric.mod.json'
+            env_loader: 'fabric'
+          - loader: neoforge
+            gradle_module: ':neoforge'
+            jar_glob: 'neoforge/build/libs/fox-model-loader-revival-*-neo26.3.jar'
+            curseforge_glob: 'neoforge/build/libs/fox-model-loader-revival-*-neo26.3-curseforge.jar'
+            mod_meta: 'META-INF/neoforge.mods.toml'
+            env_loader: 'neoforge'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Mod ID compatibility regression
+        run: python3 scripts/tests/test_mod_id_compat.py
+        env:
+          FOX_LOADER: ${{ matrix.env_loader }}
+
+      - name: Optional shader compatibility regression
+        run: python3 scripts/tests/test_optional_shader_compat.py
+        env:
+          FOX_LOADER: ${{ matrix.env_loader }}
+
+      - name: Tweakeroo free camera regression
+        run: python3 scripts/tests/test_tweakeroo_freecam.py
+        env:
+          FOX_LOADER: ${{ matrix.env_loader }}
+
+      - name: Grant gradlew executable bit
+        run: chmod +x gradlew
+
+      - name: Build native distribution (${{ matrix.gradle_module }})
+        run: ./gradlew ${{ matrix.gradle_module }}:build --no-daemon --console=plain
+        env:
+          CI: 'true'
+
+      - name: Artifact smoke — jar exists and contains expected entries
+        shell: bash
+        run: |
+          set -eu
+          JAR=$(ls ${{ matrix.jar_glob }} 2>/dev/null | head -1)
+          test -n "$JAR" || { echo "::error::no jar matched ${{ matrix.jar_glob }}"; exit 1; }
+          echo "smoke jar: $JAR"
+          unzip -Z1 "$JAR" > jar-entries.txt
+          grep -q 'com/micaftic/morpher/YesSteveModel.class' jar-entries.txt \
+            || { echo "::error::missing YesSteveModel.class in $JAR"; exit 1; }
+          grep -q '${{ matrix.mod_meta }}' jar-entries.txt \
+            || { echo "::error::missing ${{ matrix.mod_meta }} in $JAR"; exit 1; }
+          grep -q 'natives/windows-x64/ysm-core.dll' jar-entries.txt \
+            || { echo "::error::missing natives in $JAR"; exit 1; }
+          grep -q 'native-manifest.json' jar-entries.txt \
+            || { echo "::error::missing native-manifest.json in $JAR"; exit 1; }
+          FOX_LOADER=${{ matrix.env_loader }} python3 scripts/tests/test_optional_shader_compat.py --jar "$JAR"
+          echo "smoke OK"
+
+      - name: Modrinth alias contract — uses native distribution
+        shell: bash
+        run: |
+          set -eu
+          ./gradlew -Pdist=modrinth printDistribution --no-daemon --console=plain | tee modrinth-distribution.txt
+          grep -q '^distribution=native$' modrinth-distribution.txt
+
+      - name: CurseForge variant build (${{ matrix.gradle_module }})
+        run: ./gradlew ${{ matrix.gradle_module }}:build -Pdist=curseforge --no-daemon --console=plain
+
+      - name: Optional shader packaging — standard and CurseForge
+        run: python3 scripts/tests/test_optional_shader_compat.py --check-artifacts
+        env:
+          FOX_LOADER: ${{ matrix.env_loader }}
+
+      - name: Upload build artifacts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.loader }}-jars
+          path: |
+            ${{ matrix.jar_glob }}
+            ${{ matrix.curseforge_glob }}
+            **/build/test-results/test/TEST-*.xml
+          if-no-files-found: ignore
