@@ -12,6 +12,10 @@ public final class EntityDataBridge {
         return com.micaftic.morpher.core.api.entity.fabric.EntityDataBridgeImpl.getPersistentData(entity);
     }
 
+    public static CompoundTag getPersistentDataOrNull(Entity entity) {
+        return com.micaftic.morpher.core.api.entity.fabric.EntityDataBridgeImpl.getPersistentDataOrNull(entity);
+    }
+
     public static boolean shouldRiderSit(Entity vehicle) {
         return com.micaftic.morpher.core.api.entity.fabric.EntityDataBridgeImpl.shouldRiderSit(vehicle);
     }
