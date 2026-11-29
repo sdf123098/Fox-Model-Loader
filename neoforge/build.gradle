@@ -1,0 +1,143 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev'
+}
+
+def isCurseForgeDist = rootProject.ext.isCurseForgeDist
+
+base {
+    archivesName = "fox-model-loader-revival-${project.version}-neo1.21.1"
+}
+
+tasks.named("jar") {
+    archiveFileName = rootProject.ext.distributionArchiveName("fox-model-loader-revival-${project.version}-neo1.21.1")
+}
+
+repositories {
+    mavenLocal()
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+    maven { url = 'https://maven.creeperhost.net' }
+    maven { url = 'https://maven.neoforged.net/releases' }
+    maven { url = 'https://jitpack.io' }
+    mavenCentral()
+    flatDir { dirs rootProject.file('libs') }
+}
+
+neoForge {
+    version = project.neoforge_version
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+
+    // ModDevGradle must own the test classpath and the generated Minecraft artifacts.
+    unitTest {
+        enable()
+        testedMod = mods."${mod_id}"
+    }
+}
+
+sourceSets.main.java {
+    srcDir rootProject.file('common/src/main/java')
+    srcDir 'src/neoforge/java'
+    if (!isCurseForgeDist) {
+        srcDir rootProject.ext.distributionNativeJavaSourceDir
+        srcDir 'src/native/java'
+    }
+}
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    srcDir rootProject.file('common/src/main/resources')
+}
+sourceSets.test.java {
+    srcDir rootProject.file('common/src/test/java')
+}
+
+if (isCurseForgeDist) {
+    tasks.named('compileJava', JavaCompile) {
+        source = files(
+                fileTree(rootProject.file('common/src/main/java')),
+                fileTree('src/neoforge/java'),
+                fileTree(rootProject.file('common/src/curseforge/java')),
+                fileTree('src/curseforge/java')
+        )
+    }
+}
+
+dependencies {
+    // Optional at runtime. Used only to compile the TaCZ 1.21.1 compatibility bridge.
+    compileOnly "maven.modrinth:OypNE65K:wPvGWIj9"
+    // Optional at runtime. Used only to compile the SlashBlade 1.21.1 compatibility bridge.
+    compileOnly "maven.modrinth:8T53F0sy:u02EDgAr"
+    implementation "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
+    jarJar "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.12.1"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+    options.compilerArgs.addAll(["--add-modules", "jdk.incubator.vector"])
+}
+
+java {
+    withSourcesJar()
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+processResources {
+    dependsOn rootProject.tasks.named('verifyNativeAbi')
+    def expandProps = [
+            'version'               : mod_version,
+            'mc_version'            : minecraft_version,
+            'neoforge_version'      : neoforge_version,
+            'mod_id'                : mod_id,
+            'loader_version_range'  : loader_version_range,
+            'neoforge_version_range': neoforge_version_range,
+    ]
+
+    inputs.properties expandProps
+
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand expandProps
+    }
+
+    from(rootProject.file('LICENSE')) {
+        rename { 'LICENSE' }
+    }
+
+    if (isCurseForgeDist) {
+        rootProject.ext.distributionResourceExcludes(delegate)
+    }
+}

@@ -1,0 +1,124 @@
+plugins {
+    id 'com.github.johnrengelman.shadow'
+}
+
+loom {
+    accessWidenerPath = file('src/main/resources/foxmodelloader.accesswidener')
+}
+
+architectury {
+    platformSetupLoomIde()
+    fabric()
+}
+
+configurations {
+    shadowBundle {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir rootProject.file('common/src/main/java')
+            if (!rootProject.ext.isCurseForgeDist) {
+                srcDir rootProject.ext.distributionNativeJavaSourceDir
+                srcDir 'src/native/java'
+            }
+        }
+        resources {
+            srcDir rootProject.file('common/src/main/resources')
+            exclude 'native/**'
+        }
+    }
+    test {
+        java {
+            srcDir rootProject.file('common/src/test/java')
+        }
+    }
+}
+
+test {
+    useJUnitPlatform()
+    jvmArgs "--add-modules", "jdk.zipfs"
+}
+
+if (rootProject.ext.isCurseForgeDist) {
+    tasks.named('compileJava', JavaCompile) {
+        source = files(
+                fileTree('src/main/java'),
+                fileTree(rootProject.file('common/src/main/java')),
+                fileTree(rootProject.file('common/src/curseforge/java')),
+                fileTree('src/curseforge/java')
+        )
+    }
+}
+
+dependencies {
+    // Loom 1.14 + JDK21 source remapping (Mercury) needs javax.annotation.
+    implementation 'com.google.code.findbugs:jsr305:3.0.2'
+    // Optional at runtime. Used only to compile the TaCZ: Refabricated compatibility bridge.
+    modCompileOnly "maven.modrinth:1j76DVHU:sqMweCpe"
+    modImplementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
+
+    modImplementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
+
+    modImplementation "maven.modrinth:forge-config-api-port:$rootProject.forge_config_api_port_version"
+
+    modImplementation("dev.architectury:architectury-fabric:$rootProject.architectury_api_version") {
+        exclude group: "net.fabricmc.fabric-api", module: "fabric-api"
+    }
+    include "dev.architectury:architectury-fabric:$rootProject.architectury_api_version"
+    include "maven.modrinth:forge-config-api-port:$rootProject.forge_config_api_port_version"
+
+    modImplementation "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
+    modImplementation "org.ladysnake.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
+    include "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
+    include "org.ladysnake.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
+
+    implementation "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
+    include "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
+
+    modCompileOnly "maven.modrinth:iris:1.8.8+1.21.1-fabric"
+    implementation "com.electronwill.night-config:core:3.9.0"
+    implementation "com.electronwill.night-config:toml:3.9.0"
+
+    // Shared sources use @ExpectPlatform; in the merged layout they compile inside this module
+    // instead of :common, so the annotation artifact must be on this module's classpath too.
+    compileOnly "dev.architectury:architectury-injectables:$rootProject.architectury_injectables_version"
+
+    modCompileOnly "com.terraformersmc:modmenu:$rootProject.modmenu_version"
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.12.1"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+    testRuntimeOnly "maven.modrinth:forge-config-api-port:$rootProject.forge_config_api_port_version"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    dependsOn rootProject.tasks.named('verifyNativeAbi')
+
+    filesMatching('fabric.mod.json') {
+        expand version: project.version
+    }
+
+    from(rootProject.file('LICENSE.txt')) {
+        rename { 'LICENSE' }
+    }
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+
+    if (rootProject.ext.isCurseForgeDist) {
+        rootProject.ext.distributionResourceExcludes(delegate)
+    }
+}
+
+shadowJar {
+    configurations = [project.configurations.shadowBundle]
+    archiveClassifier = 'dev-shadow'
+}
+
+remapJar {
+    input.set shadowJar.archiveFile
+    archiveFileName = rootProject.ext.distributionArchiveName("fox-model-loader-revival-${project.version}-fa1.21.1")
+}

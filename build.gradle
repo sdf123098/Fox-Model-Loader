@@ -1,0 +1,126 @@
+plugins {
+    id 'dev.architectury.loom' version '1.14-SNAPSHOT' apply false
+    id 'architectury-plugin' version '3.4-SNAPSHOT'
+    id 'com.github.johnrengelman.shadow' version '8.1.1' apply false
+    id 'net.neoforged.moddev' version '2.0.141' apply false
+}
+
+architectury {
+    minecraft = project.minecraft_version
+}
+
+apply from: rootProject.file('gradle/distribution.gradle')
+apply from: rootProject.file('gradle/verify-native-abi.gradle')
+
+allprojects {
+    group = rootProject.maven_group
+    version = rootProject.mod_version
+}
+
+// :fabric keeps the Architectury toolchain (dev.architectury.loom + architectury-plugin) so the
+// @ExpectPlatform call sites in the shared sources are still transformed. :neoforge owns the
+// ModDevGradle toolchain in neoforge/build.gradle and must never see Architectury here.
+subprojects {
+    if (name == 'neoforge') {
+        return
+    }
+
+    apply plugin: 'dev.architectury.loom'
+    apply plugin: 'architectury-plugin'
+    apply plugin: 'maven-publish'
+
+    base {
+        archivesName = "$rootProject.archives_name-fa1.21.1"
+    }
+
+    repositories {
+        flatDir {
+            dirs rootProject.file('libs')
+        }
+        maven {
+            name = "Modrinth"
+            url = "https://api.modrinth.com/maven"
+            content {
+                includeGroup "maven.modrinth"
+            }
+        }
+        maven {
+            name = "Architectury"
+            url = "https://maven.architectury.dev/"
+            content {
+                includeGroup "dev.architectury"
+            }
+        }
+        maven {
+            name = "JitPack"
+            url = "https://jitpack.io"
+            content {
+                includeGroup "com.github.OpenYSM"
+                includeGroup "com.github.TartaricAlkaline"
+            }
+        }
+        maven {
+            name = "Sponge"
+            url = "https://repo.spongepowered.org/repository/maven-public/"
+            content {
+                includeGroup "org.spongepowered"
+            }
+        }
+        maven {
+            name = "Ladysnake"
+            url = "https://maven.ladysnake.org/releases"
+        }
+        maven {
+            name = "TerraformersMC"
+            url = "https://maven.terraformersmc.com/"
+            content {
+                includeGroup "com.terraformersmc"
+            }
+        }
+    }
+
+    dependencies {
+        minecraft "net.minecraft:minecraft:$rootProject.minecraft_version"
+        mappings loom.officialMojangMappings()
+    }
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        it.options.release = 21
+        it.options.compilerArgs.addAll([
+                '-Xlint:none',
+                '-Xlint:-deprecation',
+                '-Xlint:-removal',
+                '-Xlint:-unchecked',
+                '-nowarn',
+                '--add-modules', 'jdk.incubator.vector'
+        ])
+    }
+
+    publishing {
+        publications {
+            mavenJava(MavenPublication) {
+                artifactId = base.archivesName.get()
+                from components.java
+            }
+        }
+    }
+
+    afterEvaluate {
+        tasks.withType(ProcessResources).configureEach {
+            if (rootProject.ext.isCurseForgeDist) {
+                rootProject.ext.distributionResourceExcludes(delegate)
+            }
+        }
+    }
+}
+
+tasks.register('buildAll') {
+    group = 'build'
+    description = 'Builds the Fabric and NeoForge artifacts for the selected distribution.'
+    dependsOn ':fabric:build', ':neoforge:build'
+}
