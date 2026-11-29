@@ -43,7 +43,7 @@ public final class LivingEventBridge {
         if (!YesSteveModel.isAvailable()) {
             return;
         }
-        if (event.getEntity() instanceof LivingEntity livingEntity) {
+        if (event.getEntity() instanceof LivingEntity livingEntity && !livingEntity.level().isClientSide()) {
             ServerLivingEventHooks.onLivingTick(livingEntity);
         }
     }

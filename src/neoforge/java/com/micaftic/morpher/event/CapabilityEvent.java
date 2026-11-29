@@ -127,7 +127,7 @@ public final class CapabilityEvent {
 
     public static void syncVehicleModelToReceiver(Entity entity, ServerPlayer receiver) {
         if (!NetworkHandler.isPlayerConnected(receiver) || !YSMChannel.canSendToClient(receiver)) return;
-        VehicleModelCapability.get(entity).filter(VehicleModelCapability::isInitialized).ifPresent(vc -> {
+        VehicleModelCapability.getIfPresent(entity).filter(VehicleModelCapability::isInitialized).ifPresent(vc -> {
             S2CSyncVehicleModelPacket packet = new S2CSyncVehicleModelPacket(entity.getId(), vc);
             NetworkHandler.sendToClientPlayer(packet, receiver);
         });

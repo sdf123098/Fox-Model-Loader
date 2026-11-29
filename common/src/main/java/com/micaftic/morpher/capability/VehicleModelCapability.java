@@ -8,8 +8,12 @@ import java.util.Optional;
 
 public class VehicleModelCapability {
 
-        public static Optional<VehicleModelCapability> get(Entity entity) {
+    public static Optional<VehicleModelCapability> get(Entity entity) {
         return com.micaftic.morpher.neoforge.capability.NeoForgeCapabilities.getVehicleModel(entity);
+    }
+
+    public static Optional<VehicleModelCapability> getIfPresent(Entity entity) {
+        return com.micaftic.morpher.neoforge.capability.NeoForgeCapabilities.getVehicleModelIfPresent(entity);
     }
 
     private String ownerModelId = "default";

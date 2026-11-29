@@ -1,28 +1,41 @@
 package com.micaftic.morpher.client.gui;
 
+import java.util.List;
+import java.util.Locale;
+
+import com.micaftic.morpher.client.gui.design.FoxDraw;
+import com.micaftic.morpher.client.gui.design.FoxIcon;
+import com.micaftic.morpher.client.gui.design.FoxPalette;
+import com.micaftic.morpher.client.gui.design.FoxPanelScreen;
 import com.micaftic.morpher.client.renderer.ModelPreviewRenderer;
 import com.micaftic.morpher.client.renderer.modernhud.ModernHudRenderer;
 import com.micaftic.morpher.config.HudLayoutConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
 /**
- * 通用 HUD 布局画布编辑器：拖拽移动、右下角蓝色把手/滚轮无级缩放、右键拖动旋转、
+ * 通用 HUD 布局编辑器（设计板 22）：拖拽移动、右下角把手/滚轮无级缩放、右键拖动旋转、
  * Alt+R 重置。经典 HUD 与现代 HUD 各持有一份 {@link HudLayoutConfig}，本屏通过
  * {@link HudPreview} 回调预览对应渲染器，并把编辑结果写回自己的配置，互不干扰。
  *
- * <p>画布只有 2×scale 的方形 guide（经典 HUD framing），实际绘制以预览渲染器
- * 输出为准（现代 HUD 按模型真实 AABB 自定尺寸）。
+ * <p>画布本体使用 {@link FoxPanelScreen} 的浮动面板外壳：左边是 650x320 的预览画布，
+ * 预览模型按画布居中摆放并可拖动，边角 6x6 强调色方块只在悬停/拖拽时出现；右边一列是
+ * 位置 X、位置 Y、缩放三个读数与“恢复默认”动作行。缩放读数以默认值（40）为 1.00 的
+ * 倍率显示，配置里存的仍是 8..360 的原始值。</p>
  */
-public final class HudLayoutScreen extends Screen {
+public final class HudLayoutScreen extends FoxPanelScreen {
     private static final float MIN_SCALE = 8.0f;
     private static final float MAX_SCALE = 360.0f;
-    private static final int HANDLE_RADIUS = 7;
+    /** 默认布局（= 配置默认值），缩放读数以它为 1.00 的基准。 */
+    private static final float DEFAULT_SCALE = 40.0f;
+    private static final int DEFAULT_X = 10;
+    private static final int DEFAULT_Y = 10;
+    private static final int HANDLE = 6;
+    private static final int CANVAS_FILL = 0x66151515;
 
     private final Screen parent;
     private final HudLayoutConfig config;
@@ -34,6 +47,15 @@ public final class HudLayoutScreen extends Screen {
     private DragMode dragMode = DragMode.NONE;
     private double grabOffsetX;
     private double grabOffsetY;
+
+    private int canvasX;
+    private int canvasY;
+    private int canvasW;
+    private int canvasH;
+    private int columnX;
+    private int columnW;
+    private int viewX;
+    private int viewY;
 
     /** 预览回调：把编辑中的（未保存）布局值渲染到画布；返回是否成功绘制。 */
     @FunctionalInterface
@@ -51,6 +73,9 @@ public final class HudLayoutScreen extends Screen {
         this.playerY = config.getY();
         this.playerScale = config.getScale();
         this.playerYaw = config.getYaw();
+        this.subtitle = Component.translatable("gui.foxmodelloader.hud_layout.subtitle");
+        this.note = Component.translatable("gui.foxmodelloader.hud_layout.note");
+        this.primaryLabel = Component.translatable("gui.done");
     }
 
     /** 经典 HUD 预览：经经典路径绘制，直接落回画布坐标。 */
@@ -66,83 +91,186 @@ public final class HudLayoutScreen extends Screen {
         return ModernHudRenderer::renderAt;
     }
 
+    // ------------------------------------------------------------------ setup
+
     @Override
     protected void init() {
-        int buttonY = this.height - 30;
-        addRenderableWidget(Button.builder(Component.translatable("controls.reset"), button -> resetLayout())
-                .bounds(this.width / 2 - 104, buttonY, 100, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
-                .bounds(this.width / 2 + 4, buttonY, 100, 20).build());
+        relayout();
+        computeGeometry();
     }
+
+    private void computeGeometry() {
+        this.canvasX = bodyLeft();
+        this.canvasY = bodyTop();
+        int availableW = Math.max(1, bodyRight() - bodyLeft());
+        this.columnW = Math.max(120, Math.min(204, availableW / 3));
+        this.columnX = bodyRight() - columnW;
+        this.canvasW = Math.max(140, Math.min(650, columnX - canvasX - 26));
+        this.canvasH = Math.max(96, Math.min(320, bodyBottom() - canvasY));
+        recentreView();
+    }
+
+    /** 预览按画布居中；偏移只取决于当时的几何与坐标，拖动时按 1:1 写回真实坐标。 */
+    private void recentreView() {
+        this.viewX = canvasX + (canvasW - boxW()) / 2 - this.playerX;
+        this.viewY = canvasY + (canvasH - boxH()) / 2 - this.playerY;
+    }
+
+    private int boxW() {
+        return Math.round(this.playerScale);
+    }
+
+    private int boxH() {
+        return Math.round(this.playerScale * 2.0f);
+    }
+
+    private int drawnX() {
+        return viewX + this.playerX;
+    }
+
+    private int drawnY() {
+        return viewY + this.playerY;
+    }
+
+    private int rowTop() {
+        return canvasY + 30;
+    }
+
+    private int actionY() {
+        return canvasY + 130;
+    }
+
+    // ----------------------------------------------------------------- render
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0x66000000);
-        int right = Math.round(this.playerX + this.playerScale);
-        int bottom = Math.round(this.playerY + this.playerScale * 2.0f);
+        drawPlate(graphics, mouseX, mouseY, List.of());
+        drawCanvas(graphics, mouseX, mouseY, partialTick);
+        drawColumn(graphics, mouseX, mouseY);
+        super.render(graphics, mouseX, mouseY, partialTick);
+        drawTooltip(graphics, mouseX, mouseY);
+    }
 
-        graphics.fill(this.playerX, this.playerY, right, bottom, 0x28305060);
-        graphics.vLine(this.playerX, this.playerY, bottom, 0xFFFF5555);
-        graphics.vLine(right, this.playerY, bottom, 0xFFFF5555);
-        graphics.hLine(this.playerX, right, this.playerY, 0xFFFF5555);
-        graphics.hLine(this.playerX, right, bottom, 0xFFFF5555);
-        graphics.fill(right - HANDLE_RADIUS, bottom - HANDLE_RADIUS,
-                right + HANDLE_RADIUS, bottom + HANDLE_RADIUS, 0xFF4488FF);
+    private void drawCanvas(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        FoxDraw.fill(graphics, canvasX, canvasY, canvasW, canvasH, CANVAS_FILL);
+        FoxDraw.outline(graphics, canvasX, canvasY, canvasW, canvasH, FoxPalette.OUTLINE);
+        // 中性辅助线：中线 + 四等分线，不含任何强调色。
+        int midX = canvasX + canvasW / 2;
+        int midY = canvasY + canvasH / 2;
+        FoxDraw.vline(graphics, midX, canvasY + 1, canvasH - 2, FoxPalette.DIVIDER);
+        FoxDraw.hline(graphics, canvasX + 1, midY, canvasW - 2, FoxPalette.DIVIDER);
+        for (int i = 1; i <= 3; i++) {
+            FoxDraw.vline(graphics, canvasX + canvasW * i / 4, canvasY + 1, canvasH - 2,
+                    FoxPalette.SURFACE_2);
+            FoxDraw.hline(graphics, canvasX + 1, canvasY + canvasH * i / 4, canvasW - 2,
+                    FoxPalette.SURFACE_2);
+        }
 
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 10, 0xFFFFFFFF);
-        // tips/values 文案与经典编辑器共用（两编辑器的操作说明与数值格式完全一致）
-        graphics.drawString(this.font,
-                Component.translatable("gui.foxmodelloader.classic_hud_layout.tips"),
-                12, 28, 0xFFE7E2D8, false);
-        graphics.drawString(this.font,
-                Component.translatable("gui.foxmodelloader.classic_hud_layout.values",
-                        this.playerX, this.playerY, Math.round(this.playerScale), Math.round(this.playerYaw)),
-                12, 42, 0xFFB9B3AA, false);
+        int x = drawnX();
+        int y = drawnY();
+        int w = boxW();
+        int h = boxH();
+        boolean active = dragMode != DragMode.NONE || inside(mouseX, mouseY, x, y, w, h);
+        FoxDraw.fill(graphics, x, y, w, h, active ? 0x1AF4F4F4 : 0x12F4F4F4);
+        FoxDraw.outline(graphics, x, y, w, h, active ? FoxPalette.ACCENT_LINE : FoxPalette.OUTLINE);
 
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player != null) {
-            this.preview.render(graphics, minecraft.player, partialTick,
-                    this.width, this.height, this.playerX, this.playerY, this.playerScale, this.playerYaw);
+        LocalPlayer player = minecraft.player;
+        if (player != null) {
+            // 预览渲染器（尤其现代 HUD 的 FBO 路径）不能被 GUI 裁剪区影响，因此不套 scissor，
+            // 而是在预览之后补画一次画布边框，保证画布边界始终可读。
+            this.preview.render(graphics, player, partialTick, this.width, this.height,
+                    x, y, this.playerScale, this.playerYaw);
+            FoxDraw.outline(graphics, canvasX, canvasY, canvasW, canvasH, FoxPalette.OUTLINE);
         }
-        super.render(graphics, mouseX, mouseY, partialTick);
+
+        if (active) {
+            int[] xs = {x, x + w - HANDLE};
+            int[] ys = {y, y + h - HANDLE};
+            for (int cx : xs) {
+                for (int cy : ys) {
+                    FoxDraw.fill(graphics, cx, cy, HANDLE, HANDLE, FoxPalette.ACCENT);
+                }
+            }
+        }
     }
+
+    private void drawColumn(GuiGraphics graphics, int mouseX, int mouseY) {
+        int top = rowTop();
+        readout(graphics, "gui.foxmodelloader.hud_layout.pos_x", String.valueOf(this.playerX), top);
+        readout(graphics, "gui.foxmodelloader.hud_layout.pos_y", String.valueOf(this.playerY), top + 30);
+        readout(graphics, "gui.foxmodelloader.hud_layout.scale",
+                "×" + String.format(Locale.ROOT, "%.2f", this.playerScale / DEFAULT_SCALE), top + 60);
+        FoxDraw.text(graphics, this.font, Component.translatable("gui.foxmodelloader.hud_layout.yaw",
+                Math.round(this.playerYaw)), columnX, top + 84, FoxPalette.TEXT_FAINT);
+
+        int ax = columnX - 10;
+        int aw = columnW + 10;
+        boolean hover = inside(mouseX, mouseY, ax, actionY(), aw, 22);
+        FoxDraw.roundFill(graphics, ax, actionY(), aw, 22, 3,
+                hover ? FoxPalette.HOVER : FoxPalette.SURFACE_3);
+        FoxDraw.outline(graphics, ax, actionY(), aw, 22, FoxPalette.OUTLINE);
+        FoxDraw.text(graphics, this.font,
+                Component.translatable("gui.foxmodelloader.hud_layout.reset"), ax + 8, actionY() + 7,
+                hover ? FoxPalette.TEXT : FoxPalette.TEXT_SOFT);
+        FoxDraw.icon(graphics, FoxIcon.ROTATE_CCW, ax + aw - 18, actionY() + 5, 12,
+                hover ? FoxPalette.ACCENT : FoxPalette.TEXT_FAINT);
+        hit(ax, actionY(), aw, 22, Component.translatable("gui.foxmodelloader.hud_layout.reset"),
+                this::resetLayout);
+    }
+
+    private void readout(GuiGraphics graphics, String labelKey, String value, int y) {
+        FoxDraw.text(graphics, this.font, Component.translatable(labelKey), columnX, y,
+                FoxPalette.TEXT_SOFT);
+        FoxDraw.textRight(graphics, this.font, Component.literal(value), bodyRight(), y + 1,
+                FoxPalette.TEXT);
+    }
+
+    // ---------------------------------------------------------------- input
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int right = Math.round(this.playerX + this.playerScale);
-        int bottom = Math.round(this.playerY + this.playerScale * 2.0f);
-        boolean inBox = mouseX >= this.playerX && mouseX <= right && mouseY >= this.playerY && mouseY <= bottom;
-        boolean inScaleHandle = Math.abs(mouseX - right) <= HANDLE_RADIUS * 2.0
-                && Math.abs(mouseY - bottom) <= HANDLE_RADIUS * 2.0;
-        if (button == 0 && inScaleHandle) {
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        int x = drawnX();
+        int y = drawnY();
+        int w = boxW();
+        int h = boxH();
+        boolean onHandle = Math.abs(mouseX - (x + w)) <= HANDLE * 2.0
+                && Math.abs(mouseY - (y + h)) <= HANDLE * 2.0;
+        boolean inBox = inside(mouseX, mouseY, x, y, w, h);
+        if (button == 0 && onHandle) {
             this.dragMode = DragMode.SCALE;
             return true;
         }
         if (button == 0 && inBox) {
             this.dragMode = DragMode.MOVE;
-            this.grabOffsetX = mouseX - this.playerX;
-            this.grabOffsetY = mouseY - this.playerY;
+            this.grabOffsetX = mouseX - x;
+            this.grabOffsetY = mouseY - y;
             return true;
         }
         if (button == 1 && inBox) {
             this.dragMode = DragMode.YAW;
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return false;
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         switch (this.dragMode) {
             case MOVE -> {
-                this.playerX = Mth.clamp((int) Math.round(mouseX - this.grabOffsetX), 0, Math.max(0, this.width - 1));
-                this.playerY = Mth.clamp((int) Math.round(mouseY - this.grabOffsetY), 0, Math.max(0, this.height - 1));
+                this.playerX = clampX((int) Math.round(mouseX - this.grabOffsetX - viewX));
+                this.playerY = clampY((int) Math.round(mouseY - this.grabOffsetY - viewY));
                 return true;
             }
             case SCALE -> {
-                float widthScale = (float) mouseX - this.playerX;
-                float heightScale = ((float) mouseY - this.playerY) * 0.5f;
+                float widthScale = (float) (mouseX - drawnX());
+                float heightScale = (float) ((mouseY - drawnY()) * 0.5);
                 this.playerScale = Mth.clamp(Math.min(widthScale, heightScale), MIN_SCALE, MAX_SCALE);
+                this.playerX = clampX(this.playerX);
+                this.playerY = clampY(this.playerY);
                 return true;
             }
             case YAW -> {
@@ -163,11 +291,11 @@ public final class HudLayoutScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int right = Math.round(this.playerX + this.playerScale);
-        int bottom = Math.round(this.playerY + this.playerScale * 2.0f);
-        if (mouseX >= this.playerX && mouseX <= right && mouseY >= this.playerY && mouseY <= bottom) {
+        if (inside(mouseX, mouseY, drawnX(), drawnY(), boxW(), boxH())) {
             float step = Math.max(0.5f, this.playerScale * 0.04f);
             this.playerScale = Mth.clamp(this.playerScale + (float) scrollY * step, MIN_SCALE, MAX_SCALE);
+            this.playerX = clampX(this.playerX);
+            this.playerY = clampY(this.playerY);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -182,11 +310,31 @@ public final class HudLayoutScreen extends Screen {
         return super.charTyped(codePoint, modifiers);
     }
 
+    /** 把预览框限制在画布内（写回配置的坐标始终非负）。 */
+    private int clampX(int value) {
+        int low = Math.max(0, canvasX + 2 - viewX);
+        int high = Math.max(low, canvasX + canvasW - boxW() - 2 - viewX);
+        return Mth.clamp(value, low, high);
+    }
+
+    private int clampY(int value) {
+        int low = Math.max(0, canvasY + 2 - viewY);
+        int high = Math.max(low, canvasY + canvasH - boxH() - 2 - viewY);
+        return Mth.clamp(value, low, high);
+    }
+
     private void resetLayout() {
-        this.playerX = 10;
-        this.playerY = 10;
-        this.playerScale = 40.0f;
+        this.playerX = DEFAULT_X;
+        this.playerY = DEFAULT_Y;
+        this.playerScale = DEFAULT_SCALE;
         this.playerYaw = 0.0f;
+        // 默认值写回后把预览重新摆到画布中央，读数仍是真正的默认坐标。
+        recentreView();
+    }
+
+    @Override
+    protected void onPrimary() {
+        onClose();
     }
 
     @Override

@@ -7,7 +7,12 @@ import com.micaftic.morpher.client.animation.custom.CustomRouletteStore;
 import com.micaftic.morpher.client.event.AnimationLockEvent;
 import com.micaftic.morpher.client.gui.CustomRouletteEditorScreen;
 import com.micaftic.morpher.client.gui.ModelMetadataPresenter;
+import com.micaftic.morpher.client.gui.TargetActionSelectionScreen;
 import com.micaftic.morpher.client.gui.custom.ExtraAnimationButtons;
+import com.micaftic.morpher.client.gui.design.FoxDraw;
+import com.micaftic.morpher.client.gui.design.FoxIcon;
+import com.micaftic.morpher.client.gui.design.FoxPalette;
+import com.micaftic.morpher.client.gui.design.FoxPanelScreen;
 import com.micaftic.morpher.client.input.AnimationRouletteKey;
 import com.micaftic.morpher.client.input.ExtraAnimationKey;
 import com.micaftic.morpher.client.model.ModelAssembly;
@@ -20,22 +25,16 @@ import com.micaftic.morpher.network.NetworkHandler;
 import com.micaftic.morpher.network.message.C2SPlayAnimationPacket;
 import com.micaftic.morpher.util.AnimationRouletteDebugLog;
 import com.micaftic.morpher.util.data.OrderedStringMap;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.MutablePair;
 import org.apache.commons.lang3.tuple.Pair;
@@ -43,22 +42,45 @@ import org.apache.commons.lang3.tuple.Pair;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
- * Unified animation roulette - single screen for all four Sparkle
- * Morpher subprojects. Replaces the old Classic and Modern roulettes.
+ * Unified animation roulette - single screen for all four Fox Model Loader
+ * subprojects. Replaces the old Classic and Modern roulettes.
  *
- * <p>Visuals come from a colored slice ring drawn through
- * {@link Pie} plus white-on-transparent PNG sprites tinted via
- * {@link RouletteTheme}. Behavior mirrors the previous Modern
- * roulette: model-aware custom layouts, nav stack, gear sub-screens,
- * pagination, and key-binding hint.</p>
+ * <p>The chrome follows board 19 of the UI design (floating plate, three-icon
+ * toolbar, footer note plus an "edit roulette" action) and is rendered by
+ * {@link FoxPanelScreen}; the wheel itself keeps the GPU pie ring from
+ * {@link Pie} and the geometry of {@link RouletteTheme}. Behaviour is unchanged:
+ * model-aware custom layouts, the navigation stack, gear sub-screens,
+ * pagination and the key-binding hint all still run through this class.</p>
+ *
+ * <p>Board 21 (roulette settings) lives in the nested {@link RouletteSettingsPanel}
+ * so both boards share the wheel's state.</p>
  */
-public class UnifiedRouletteScreen extends Screen {
+public class UnifiedRouletteScreen extends FoxPanelScreen {
 
     private static final LinkedList<Pair<String, Integer>> navigationStack = Lists.newLinkedList();
     private static String lastModelId = StringPool.EMPTY;
+
+    // Board 19 wheel palette. Geometry still comes from RouletteTheme; the colours are the
+    // Fox tokens so the wheel matches the panel behind it.
+    private static final int SLICE_IDLE = 0x1EF4F4F4;
+    private static final int SLICE_HOVER = 0x4DFF6FA8;
+    private static final int SLICE_SUBMENU = 0x24FF6FA8;
+    private static final int SLICE_SUBMENU_HOVER = 0x5EFF6FA8;
+    private static final int SLICE_EMPTY = 0x0AF4F4F4;
+    private static final int SLICE_RIM = 0x1AF4F4F4;
+    private static final int CENTER_FILL = 0x2EF4F4F4;
+    private static final int PAGE_FILL = 0x0EF4F4F4;
+    private static final int PAGE_FILL_DISABLED = 0x06F4F4F4;
+    private static final int PAGE_FILL_HOVER = 0x26FF6FA8;
+
+    /** Breadcrumb row below the wheel, in wheel-local pixels. */
+    private static final int BREADCRUMB_OFFSET_Y = 156;
+    private static final int BREADCRUMB_HIT_H = 12;
 
     // ---- Custom roulette layout (persistent across screen rebuilds) ----
     private static OrderedStringMap<String, String> customRootProperties = null;
@@ -73,13 +95,10 @@ public class UnifiedRouletteScreen extends Screen {
 
     private int hoveredIndex = -1;
     private int hoveredGearIndex = -1;
-    private int hoveredPathSegment = -1;
-    private boolean hoveredPrev;
-    private boolean hoveredNext;
-    private boolean hoveredEdit;
 
     private Pair<String, Integer> currentNavEntry;
 
+    private final String modelId;
     private final OrderedStringMap<String, String> currentProperties;
     private final Map<String, ExtraAnimationButtons> renderGroups;
     private final Map<String, OrderedStringMap<String, String>> textProperties;
@@ -87,18 +106,20 @@ public class UnifiedRouletteScreen extends Screen {
     private final ModelAssembly renderContext;
 
     public UnifiedRouletteScreen(String modelId, ModelAssembly modelAssembly, AnimatableEntity<?> animatable) {
-        super(Component.literal("sparkle Roulette"));
+        super(Component.translatable("gui.foxmodelloader.roulette.panel.title",
+                modelId == null ? StringPool.EMPTY : modelId));
+        this.modelId = modelId == null ? StringPool.EMPTY : modelId;
         this.renderContext = modelAssembly;
         this.animatableModel = animatable;
 
         OrderedStringMap<String, String> customRoot = null;
         Map<String, OrderedStringMap<String, String>> customClassify = null;
 
-        if (!lastModelId.equals(modelId)) {
+        if (!lastModelId.equals(this.modelId)) {
             navigationStack.clear();
-            lastModelId = modelId;
+            lastModelId = this.modelId;
             if (GeneralConfig.ROULETTE_CONTENT_MODE.get() == GeneralConfig.RouletteContentMode.CUSTOM) {
-                CustomRouletteLayout layout = CustomRouletteStore.load(modelId);
+                CustomRouletteLayout layout = CustomRouletteStore.load(this.modelId);
                 if (layout != null) {
                     usingCustomLayout = true;
                     customRoot = CustomRouletteStore.buildRootMap(layout);
@@ -145,6 +166,16 @@ public class UnifiedRouletteScreen extends Screen {
     }
 
     /**
+     * Drops the cached layout decision so the next roulette reads
+     * {@code RouletteContentMode} and the on-disk custom layout again. Called by
+     * the settings panel after the content mode or the saved layout changes.
+     */
+    public static void invalidateLayoutCache() {
+        lastModelId = StringPool.EMPTY;
+        resetCustomState();
+    }
+
+    /**
      * Seed the navigation stack so the next opened roulette starts in
      * the given submenu. Used by {@link ExtraAnimationKey} when a hot
      * key targets a {@code "#submenu"} slot.
@@ -159,10 +190,16 @@ public class UnifiedRouletteScreen extends Screen {
 
     @Override
     protected void init() {
+        relayout();
         this.centerX = this.width / 2;
         this.centerY = this.height / 2;
         this.layoutScale = computeLayoutScale();
         if (currentNavEntry.getRight() >= pageCount()) currentNavEntry.setValue(0);
+        this.title = Component.translatable("gui.foxmodelloader.roulette.panel.title", modelId);
+        this.subtitle = Component.translatable("gui.foxmodelloader.roulette.panel.subtitle", targetName(),
+                pathText());
+        this.note = Component.translatable("gui.foxmodelloader.roulette.panel.note");
+        this.primaryLabel = Component.translatable("gui.foxmodelloader.roulette.edit_action");
     }
 
     /**
@@ -185,6 +222,14 @@ public class UnifiedRouletteScreen extends Screen {
         return (int) Math.round(centerY + (mouseY - centerY) / layoutScale);
     }
 
+    /** Register a hit rectangle given in wheel-local pixels into screen space. */
+    private void hitLogical(int x, int y, int w, int h, Component tooltip, Runnable action) {
+        int sx = Math.round(centerX + (x - centerX) * layoutScale);
+        int sy = Math.round(centerY + (y - centerY) * layoutScale);
+        hit(sx, sy, Math.max(1, Math.round(w * layoutScale)), Math.max(1, Math.round(h * layoutScale)),
+                tooltip, action);
+    }
+
     // ---- Layout helpers ----------------------------------------------------
 
     private int pageCount() {
@@ -199,12 +244,64 @@ public class UnifiedRouletteScreen extends Screen {
         return -Pie.tau / 16.0f;
     }
 
+    private String segmentLabel(int index) {
+        String raw = navigationStack.get(index).getLeft();
+        return StringUtils.isBlank(raw)
+                ? Component.translatable("gui.foxmodelloader.roulette.path.root").getString()
+                : raw;
+    }
+
+    private String pathText() {
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < navigationStack.size(); i++) {
+            if (i > 0) builder.append(" > ");
+            builder.append(segmentLabel(i));
+        }
+        return builder.toString();
+    }
+
+    private Component targetName() {
+        Entity entity = animatableModel == null ? null : animatableModel.getEntity();
+        return entity == null ? Component.literal("—") : entity.getDisplayName();
+    }
+
+    private static Component contentModeLabel() {
+        GeneralConfig.RouletteContentMode mode = enumValue(GeneralConfig.ROULETTE_CONTENT_MODE);
+        return Component.translatable("gui.foxmodelloader.roulette.content_mode."
+                + mode.name().toLowerCase(Locale.ROOT));
+    }
+
+    private List<Tool> tools() {
+        return List.of(
+                Tool.of(FoxIcon.USERS, Component.translatable("gui.foxmodelloader.roulette.tool.target"),
+                        TargetActionSelectionScreen::open),
+                Tool.of(FoxIcon.SLIDERS_HORIZONTAL,
+                        Component.translatable("gui.foxmodelloader.roulette.settings.title"), this::openSettings),
+                Tool.of(FoxIcon.PENCIL, Component.translatable("gui.foxmodelloader.roulette.edit_action"),
+                        this::openLayoutEditor));
+    }
+
+    private void openSettings() {
+        Minecraft.getInstance().setScreen(new RouletteSettingsPanel(modelId, renderContext, animatableModel,
+                segmentLabel(navigationStack.size() - 1)));
+    }
+
+    private void openLayoutEditor() {
+        Minecraft.getInstance().setScreen(new CustomRouletteEditorScreen(modelId, renderContext));
+    }
+
+    @Override
+    protected void onPrimary() {
+        playClick();
+        openLayoutEditor();
+    }
+
     // ---- Rendering ---------------------------------------------------------
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // Dim veil to focus attention
-        g.fill(0, 0, this.width, this.height, RouletteTheme.BG_VEIL);
+        relayout();
+        drawPlate(g, mouseX, mouseY, tools());
 
         int lmx = logicalMouseX(mouseX);
         int lmy = logicalMouseY(mouseY);
@@ -220,14 +317,19 @@ public class UnifiedRouletteScreen extends Screen {
         renderSlices(g);
         renderLabels(g);
         renderCenter(g);
-        renderPageButtons(g);
-        renderEditButton(g);
-        renderPathAndPage(g, lmx, lmy);
+        renderPageButtons(g, lmx, lmy);
+        if (pageCount() > 1) {
+            renderPageIndicator(g);
+        }
+        if (navigationStack.size() > 1) {
+            renderBreadcrumb(g, lmx, lmy);
+        }
         if (scaled) {
             g.pose().popPose();
         }
 
         super.render(g, mouseX, mouseY, partialTick);
+        drawTooltip(g, mouseX, mouseY);
     }
 
     private void updateHover(int mouseX, int mouseY) {
@@ -249,16 +351,6 @@ public class UnifiedRouletteScreen extends Screen {
             if (hasGear && r <= RouletteTheme.WHEEL_GEAR_R) hoveredGearIndex = absoluteIdx;
             else hoveredIndex = absoluteIdx;
         }
-
-        float prevDx = mouseX - (centerX - RouletteTheme.PAGE_BTN_OFFSET);
-        float nextDx = mouseX - (centerX + RouletteTheme.PAGE_BTN_OFFSET);
-        float btnDy = mouseY - centerY;
-        float rr = RouletteTheme.PAGE_BTN_RADIUS * RouletteTheme.PAGE_BTN_RADIUS;
-        hoveredPrev = page() > 0 && (prevDx * prevDx + btnDy * btnDy) <= rr;
-        hoveredNext = (page() + 1) * 8 < currentProperties.size() && (nextDx * nextDx + btnDy * btnDy) <= rr;
-
-        hoveredEdit = RoulettePanelStyle.inside(mouseX, mouseY, editButtonX(), editButtonY(),
-                RoulettePanelStyle.ICON, RoulettePanelStyle.ICON);
     }
 
     private void renderSlices(GuiGraphics g) {
@@ -266,8 +358,8 @@ public class UnifiedRouletteScreen extends Screen {
         for (int i = 0; i < 8; i++) {
             int absoluteIdx = i + page() * 8;
             if (absoluteIdx >= currentProperties.size()) {
-                drawGlassSlice(g, i, sliceSpan, RouletteTheme.WHEEL_INNER_R, RouletteTheme.WHEEL_OUTER_R,
-                        RouletteTheme.SLICE_EMPTY, false);
+                drawSlice(g, i, sliceSpan, RouletteTheme.WHEEL_INNER_R, RouletteTheme.WHEEL_OUTER_R,
+                        SLICE_EMPTY, false);
                 continue;
             }
             boolean isHover = absoluteIdx == hoveredIndex;
@@ -276,58 +368,59 @@ public class UnifiedRouletteScreen extends Screen {
             boolean hasGear = currentProperties.getValueAt(absoluteIdx).startsWith("#");
 
             int mainColor;
-            if (isSubmenu) mainColor = isHover ? RouletteTheme.SLICE_SUBMENU_HOV : RouletteTheme.SLICE_SUBMENU;
-            else mainColor = isHover ? RouletteTheme.SLICE_HOVER : RouletteTheme.SLICE_IDLE;
+            if (isSubmenu) mainColor = isHover ? SLICE_SUBMENU_HOVER : SLICE_SUBMENU;
+            else mainColor = isHover ? SLICE_HOVER : SLICE_IDLE;
 
             if (hasGear) {
-                int gearColor = gearHover ? RouletteTheme.GEAR_HOVER : RouletteTheme.GEAR_IDLE;
-                drawGlassSlice(g, i, sliceSpan, RouletteTheme.WHEEL_GEAR_R, RouletteTheme.WHEEL_OUTER_R, mainColor, isHover);
-                drawGlassSlice(g, i, sliceSpan, RouletteTheme.WHEEL_INNER_R, RouletteTheme.WHEEL_GEAR_R, gearColor, gearHover);
-                drawGearIcon(g, i, sliceSpan);
+                drawSlice(g, i, sliceSpan, RouletteTheme.WHEEL_GEAR_R, RouletteTheme.WHEEL_OUTER_R, mainColor,
+                        isHover);
+                drawSlice(g, i, sliceSpan, RouletteTheme.WHEEL_INNER_R, RouletteTheme.WHEEL_GEAR_R,
+                        gearHover ? SLICE_SUBMENU_HOVER : SLICE_EMPTY, gearHover);
+                drawGearIcon(g, i, sliceSpan, gearHover);
             } else {
-                drawGlassSlice(g, i, sliceSpan, RouletteTheme.WHEEL_INNER_R, RouletteTheme.WHEEL_OUTER_R, mainColor, isHover);
+                drawSlice(g, i, sliceSpan, RouletteTheme.WHEEL_INNER_R, RouletteTheme.WHEEL_OUTER_R, mainColor,
+                        isHover);
             }
         }
     }
 
-    private void drawGlassSlice(GuiGraphics g, int sliceIndex, float sliceSpan, float inner, float outer, int color, boolean hover) {
+    private void drawSlice(GuiGraphics g, int sliceIndex, float sliceSpan, float inner, float outer, int color,
+                           boolean hover) {
         float start = sliceStartOffset() + sliceIndex * sliceSpan + RouletteTheme.GAP_ANGLE_PADDING;
         float end = sliceStartOffset() + (sliceIndex + 1) * sliceSpan - RouletteTheme.GAP_ANGLE_PADDING;
-        Pie.draw(g, centerX, centerY + 2, inner + 1.0f, outer + 1.0f, start, end, RouletteTheme.SLICE_SHADOW, 1.0f);
         Pie.draw(g, centerX, centerY, inner, outer, start, end, color, 1.0f);
-        Pie.draw(g, centerX, centerY, Math.max(0.0f, outer - 2.0f), outer, start, end, hover ? 0xD8FFFFFF : RouletteTheme.SLICE_OUTLINE, 1.0f);
-        Pie.draw(g, centerX, centerY, inner, inner + 1.5f, start, end, RouletteTheme.SLICE_INNER_GLOW, 1.0f);
+        Pie.draw(g, centerX, centerY, Math.max(0.0f, outer - 1.0f), outer, start, end,
+                hover ? FoxPalette.ACCENT_LINE : SLICE_RIM, 1.0f);
     }
 
-    private void drawGearIcon(GuiGraphics g, int sliceIndex, float sliceSpan) {
+    private void drawGearIcon(GuiGraphics g, int sliceIndex, float sliceSpan, boolean hover) {
         float mid = sliceStartOffset() + (sliceIndex + 0.5f) * sliceSpan;
         float r = (RouletteTheme.WHEEL_INNER_R + RouletteTheme.WHEEL_GEAR_R) * 0.5f;
-        int size = RouletteTheme.ICON_SIZE_GEAR;
-        int ix = centerX + (int) (r * Math.cos(mid)) - size / 2;
-        int iy = centerY + (int) (r * Math.sin(mid)) - size / 2;
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        g.blit(RouletteIcons.SETTINGS, ix, iy, size, size, 0.0f, 0.0f, 32, 32, 32, 32);
-        RenderSystem.disableBlend();
+        int size = 12;
+        int ix = centerX + Math.round(r * Mth.cos(mid)) - size / 2;
+        int iy = centerY + Math.round(r * Mth.sin(mid)) - size / 2;
+        FoxDraw.icon(g, FoxIcon.SETTINGS, ix, iy, size, hover ? FoxPalette.ACCENT : FoxPalette.TEXT_FAINT);
     }
 
     private void renderLabels(GuiGraphics g) {
         float sliceSpan = Pie.tau / 8.0f;
+        List<KeyMapping> bindings = ExtraAnimationKey.getKeyMappings();
         for (int i = 0; i < 8; i++) {
             int absoluteIdx = i + page() * 8;
             if (absoluteIdx >= currentProperties.size()) continue;
+            String text = displayLabel(absoluteIdx);
+            if (StringUtils.isBlank(text)) continue;
+
             float midAngle = sliceStartOffset() + (i + 0.5f) * sliceSpan;
             boolean hasGear = currentProperties.getValueAt(absoluteIdx).startsWith("#");
             boolean isSubmenuLink = currentProperties.getKeyAt(absoluteIdx).startsWith("#");
             boolean hover = absoluteIdx == hoveredIndex || absoluteIdx == hoveredGearIndex;
             float innerEdge = hasGear ? RouletteTheme.WHEEL_GEAR_R : RouletteTheme.WHEEL_INNER_R;
-            float labelR = (innerEdge + RouletteTheme.WHEEL_OUTER_R) * 0.5f + 4.0f;
-            int lx = centerX + Math.round(labelR * (float) Math.cos(midAngle));
-            int ly = centerY + Math.round(labelR * (float) Math.sin(midAngle));
-            String text = displayLabel(absoluteIdx);
-            if (StringUtils.isBlank(text)) continue;
+            // Keep the labels on the outer third of the ring, as on board 19.
+            float labelR = innerEdge + (RouletteTheme.WHEEL_OUTER_R - innerEdge) * 0.72f;
+            int lx = centerX + Math.round(labelR * Mth.cos(midAngle));
+            int ly = centerY + Math.round(labelR * Mth.sin(midAngle));
 
-            List<KeyMapping> bindings = ExtraAnimationKey.getKeyMappings();
             boolean showKey = page() == 0 && navigationStack.size() == 1 && absoluteIdx < bindings.size();
             int labelWidth = sliceTextWidth(labelR, innerEdge);
             int iconSize = optionIconSize(absoluteIdx, isSubmenuLink, hasGear);
@@ -337,25 +430,26 @@ public class UnifiedRouletteScreen extends Screen {
                 drawOptionIcon(g, absoluteIdx, isSubmenuLink, hasGear, lx, y, iconSize, hover);
                 y += iconSize + 3;
             }
-            int textColor = isSubmenuLink ? RouletteTheme.TEXT_LABEL_LINK : RouletteTheme.TEXT_LABEL;
-            drawSliceLabel(g, text, lx, y, labelWidth, textColor, hover);
+            drawSliceLabel(g, text, lx, y, labelWidth, isSubmenuLink ? FoxPalette.ACCENT : FoxPalette.TEXT, hover);
             if (showKey) renderKeyBinding(g, absoluteIdx, lx, y + 10, Math.min(labelWidth, 64), bindings, hover);
         }
     }
 
-    private void renderKeyBinding(GuiGraphics g, int slot, int x, int y, int maxWidth, List<KeyMapping> bindings, boolean hover) {
+    private void renderKeyBinding(GuiGraphics g, int slot, int x, int y, int maxWidth, List<KeyMapping> bindings,
+                                  boolean hover) {
         if (slot >= bindings.size()) return;
         KeyMapping km = bindings.get(slot);
-        MutableComponent label = Component.literal("[ ").withStyle(ChatFormatting.YELLOW);
+        MutableComponent label = Component.literal("[ ");
         if (km.isUnbound()) label.append(Component.translatable("key.foxmodelloader.extra_animation.none"));
         else label.append(km.getTranslatedKeyMessage());
         label.append(" ]");
-        drawSliceLabel(g, label.getString(), x, y, maxWidth, RouletteTheme.TEXT_KEYBIND, hover);
+        drawSliceLabel(g, label.getString(), x, y, maxWidth, FoxPalette.TEXT_FAINT, hover);
     }
 
     private int sliceTextWidth(float labelRadius, float innerEdge) {
         float radiusRoom = Math.min(labelRadius - innerEdge - 4.0f, RouletteTheme.WHEEL_OUTER_R - labelRadius - 6.0f);
-        float chord = (float) (2.0d * labelRadius * Math.sin(Pie.tau / 16.0d - RouletteTheme.GAP_ANGLE_PADDING * 2.0f));
+        float chord = (float) (2.0d * labelRadius
+                * Math.sin(Pie.tau / 16.0d - RouletteTheme.GAP_ANGLE_PADDING * 2.0f));
         return Mth.clamp((int) Math.min(chord - 18.0f, radiusRoom * 2.0f + 42.0f), 34, 82);
     }
 
@@ -367,29 +461,27 @@ public class UnifiedRouletteScreen extends Screen {
         return 0;
     }
 
-    private void drawOptionIcon(GuiGraphics g, int absoluteIdx, boolean submenu, boolean hasGear, int centerX, int y, int size, boolean hover) {
-        ResourceLocation tex = null;
+    private void drawOptionIcon(GuiGraphics g, int absoluteIdx, boolean submenu, boolean hasGear, int centerX,
+                                int y, int size, boolean hover) {
+        FoxIcon icon;
         String key = currentProperties.getKeyAt(absoluteIdx);
         if ("#return".equals(key)) {
-            tex = RouletteIcons.ARROW_LEFT;
+            icon = FoxIcon.ARROW_LEFT;
         } else if (hasGear) {
-            tex = RouletteIcons.SETTINGS;
+            icon = FoxIcon.SETTINGS;
         } else if (submenu) {
-            tex = RouletteIcons.ARROW_RIGHT;
-        }
-        if (tex == null) {
+            icon = FoxIcon.CHEVRON_RIGHT;
+        } else {
             return;
         }
         int pad = hover ? 3 : 2;
-        int cx = centerX - size / 2;
-        Pie.draw(g, centerX, y + size / 2.0f, 0.0f, size / 2.0f + pad, 0.0f, Pie.tau, hover ? 0x80FFFFFF : 0x44FFFFFF, 1.0f);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        g.blit(tex, cx, y, size, size, 0.0f, 0.0f, 32, 32, 32, 32);
-        RenderSystem.disableBlend();
+        Pie.draw(g, centerX, y + size / 2.0f, 0.0f, size / 2.0f + pad, 0.0f, Pie.tau,
+                hover ? 0x33FF6FA8 : 0x14F4F4F4, 1.0f);
+        FoxDraw.icon(g, icon, centerX - size / 2, y, size, hover ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT);
     }
 
-    private void drawSliceLabel(GuiGraphics g, String text, int centerX, int y, int maxWidth, int color, boolean hover) {
+    private void drawSliceLabel(GuiGraphics g, String text, int centerX, int y, int maxWidth, int color,
+                                boolean hover) {
         String clean = text.replace('\n', ' ').trim();
         if (clean.isEmpty() || maxWidth <= 4) {
             return;
@@ -397,15 +489,15 @@ public class UnifiedRouletteScreen extends Screen {
         int textWidth = this.font.width(clean);
         int left = centerX - maxWidth / 2;
         if (textWidth <= maxWidth) {
-            g.drawString(this.font, clean, centerX - textWidth / 2, y, color, true);
+            FoxDraw.text(g, this.font, clean, centerX - textWidth / 2, y, color);
             return;
         }
         if (!hover || layoutScale < 0.999f) {
-            // When the wheel is scaled down we skip the scrolling marquee: the
-            // scissor rect is applied in screen space and would not line up
-            // with the scaled text. Ellipsis clipping is scale-safe.
-            String clipped = trimToWidth(clean, maxWidth);
-            g.drawString(this.font, clipped, centerX - this.font.width(clipped) / 2, y, color, true);
+            // When the wheel is scaled down the scrolling marquee is skipped: the
+            // scissor rect is applied in screen space and would not line up with the
+            // scaled text. Ellipsis clipping is scale-safe.
+            String clipped = FoxDraw.ellipsize(this.font, clean, maxWidth);
+            FoxDraw.text(g, this.font, clipped, centerX - this.font.width(clipped) / 2, y, color);
             return;
         }
         int travel = textWidth - maxWidth + 14;
@@ -415,22 +507,10 @@ public class UnifiedRouletteScreen extends Screen {
         }
         g.enableScissor(left, y - 1, left + maxWidth, y + 10);
         try {
-            g.drawString(this.font, clean, left - offset + 7, y, color, true);
+            FoxDraw.text(g, this.font, clean, left - offset + 7, y, color);
         } finally {
             g.disableScissor();
         }
-    }
-
-    private String trimToWidth(String text, int maxWidth) {
-        if (this.font.width(text) <= maxWidth) {
-            return text;
-        }
-        String ellipsis = "...";
-        int keep = text.length();
-        while (keep > 0 && this.font.width(text.substring(0, keep) + ellipsis) > maxWidth) {
-            keep--;
-        }
-        return text.substring(0, Math.max(0, keep)) + ellipsis;
     }
 
     private String displayLabel(int absoluteIdx) {
@@ -447,109 +527,92 @@ public class UnifiedRouletteScreen extends Screen {
     }
 
     private void renderCenter(GuiGraphics g) {
-        if (animatableModel.getEntity() == Minecraft.getInstance().player) {
-            boolean locked = AnimationLockEvent.isLocked();
-            // Tinted disc behind the white sprite gives a state-aware look without setColor().
-            int tint = locked ? RouletteTheme.LOCK_TINT : RouletteTheme.UNLOCK_TINT;
-            Pie.draw(g, centerX, centerY, 0.0f, RouletteTheme.WHEEL_INNER_R - 2.0f, 0.0f, Pie.tau, tint, 1.0f);
-            Pie.draw(g, centerX, centerY, RouletteTheme.WHEEL_INNER_R - 2.0f, RouletteTheme.WHEEL_INNER_R,
-                    0.0f, Pie.tau, RouletteTheme.CENTER_RING, 1.0f);
+        boolean self = animatableModel.getEntity() == Minecraft.getInstance().player;
+        Pie.draw(g, centerX, centerY, 0.0f, RouletteTheme.WHEEL_INNER_R - 1.0f, 0.0f, Pie.tau, CENTER_FILL,
+                1.0f);
+        Pie.draw(g, centerX, centerY, RouletteTheme.WHEEL_INNER_R - 1.0f, RouletteTheme.WHEEL_INNER_R, 0.0f,
+                Pie.tau, FoxPalette.ACCENT_LINE, 1.0f);
 
-            ResourceLocation tex = locked ? RouletteIcons.LOCK : RouletteIcons.UNLOCK;
-            int size = RouletteTheme.ICON_SIZE_LOCK;
-            int ix = centerX - size / 2;
-            int iy = centerY - size / 2;
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            g.blit(tex, ix, iy, size, size, 0.0f, 0.0f, 64, 64, 64, 64);
-            RenderSystem.disableBlend();
-        } else {
-            Pie.draw(g, centerX, centerY, 0.0f, RouletteTheme.WHEEL_INNER_R, 0.0f, Pie.tau,
-                    RouletteTheme.CENTER_FILL, 1.0f);
-            g.drawCenteredString(this.font, Component.translatable("gui.foxmodelloader.roulette.stop"),
-                    centerX, centerY - 4, RouletteTheme.TEXT_STOP);
-        }
+        int tint;
+        if (self) tint = AnimationLockEvent.isLocked() ? FoxPalette.ACCENT : FoxPalette.TEXT_FAINT;
+        else tint = FoxPalette.TEXT_SOFT;
+        int size = 12;
+        FoxDraw.icon(g, self ? FoxIcon.LOCK : FoxIcon.PLAY, centerX - size / 2, centerY - 18, size, tint);
+        String group = FoxDraw.ellipsize(this.font, segmentLabel(navigationStack.size() - 1), 36);
+        float scale = 1.5f;
+        FoxDraw.textScaled(g, this.font, Component.literal(group),
+                centerX - this.font.width(group) * scale / 2.0f, centerY, scale, FoxPalette.TEXT);
     }
 
-    private void renderPageButtons(GuiGraphics g) {
+    private void renderPageButtons(GuiGraphics g, int mouseX, int mouseY) {
         if (pageCount() <= 1) return;
         boolean prevEnabled = page() > 0;
         boolean nextEnabled = (page() + 1) * 8 < currentProperties.size();
-        drawPageButton(g, centerX - RouletteTheme.PAGE_BTN_OFFSET, centerY, prevEnabled, hoveredPrev, true);
-        drawPageButton(g, centerX + RouletteTheme.PAGE_BTN_OFFSET, centerY, nextEnabled, hoveredNext, false);
+        drawPageButton(g, centerX - (int) RouletteTheme.PAGE_BTN_OFFSET, centerY, FoxIcon.CHEVRON_LEFT,
+                prevEnabled, mouseX, mouseY);
+        drawPageButton(g, centerX + (int) RouletteTheme.PAGE_BTN_OFFSET, centerY, FoxIcon.CHEVRON_RIGHT,
+                nextEnabled, mouseX, mouseY);
     }
 
-    private void renderEditButton(GuiGraphics g) {
-        RoulettePanelStyle.iconButton(g, hoveredEdit ? editButtonX() + 1 : -1, hoveredEdit ? editButtonY() + 1 : -1,
-                editButtonX(), editButtonY(), RoulettePanelStyle.Glyph.ROULETTE, true);
+    private void drawPageButton(GuiGraphics g, int x, int y, FoxIcon icon, boolean enabled, int mouseX,
+                                int mouseY) {
+        int size = 18;
+        int bx = x - size / 2;
+        int by = y - size / 2;
+        boolean hover = enabled && inside(mouseX, mouseY, bx, by, size, size);
+        FoxDraw.roundFill(g, bx, by, size, size, 4,
+                enabled ? (hover ? PAGE_FILL_HOVER : PAGE_FILL) : PAGE_FILL_DISABLED);
+        if (hover) {
+            FoxDraw.outline(g, bx, by, size, size, FoxPalette.ACCENT_LINE);
+        }
+        FoxDraw.iconCentered(g, icon, bx, by, size, size, 10,
+                enabled ? (hover ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT) : FoxPalette.TEXT_FAINT);
+        if (enabled) {
+            hitLogical(bx, by, size, size, null,
+                    icon == FoxIcon.CHEVRON_LEFT ? () -> {
+                        playClick();
+                        previousPage();
+                    } : () -> {
+                        playClick();
+                        nextPage();
+                    });
+        }
     }
 
-    private int editButtonX() {
-        return centerX - RoulettePanelStyle.ICON / 2;
-    }
-
-    private int editButtonY() {
-        return this.height - RouletteTheme.EDIT_BTN_BOTTOM_MARGIN;
-    }
-
-    private void drawPageButton(GuiGraphics g, float cx, float cy, boolean enabled, boolean hover, boolean left) {
-        int fill;
-        if (!enabled) fill = RouletteTheme.PAGE_BTN_FILL_DISABLED;
-        else fill = hover ? RouletteTheme.PAGE_BTN_FILL_HOVER : RouletteTheme.PAGE_BTN_FILL;
-        Pie.draw(g, cx, cy, 0.0f, RouletteTheme.PAGE_BTN_RADIUS, 0.0f, Pie.tau, fill, 1.0f);
-        Pie.draw(g, cx, cy, RouletteTheme.PAGE_BTN_RADIUS - 1.5f, RouletteTheme.PAGE_BTN_RADIUS,
-                0.0f, Pie.tau, RouletteTheme.PAGE_BTN_RING, 1.0f);
-
-        ResourceLocation tex = left ? RouletteIcons.ARROW_LEFT : RouletteIcons.ARROW_RIGHT;
-        int size = RouletteTheme.ICON_SIZE_ARROW;
-        int ix = (int) cx - size / 2;
-        int iy = (int) cy - size / 2;
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        g.blit(tex, ix, iy, size, size, 0.0f, 0.0f, 16, 16, 16, 16);
-        RenderSystem.disableBlend();
-    }
-
-    private void renderPathAndPage(GuiGraphics g, int mouseX, int mouseY) {
-        layoutAndDrawPath(g, mouseX, mouseY);
+    private void renderPageIndicator(GuiGraphics g) {
         String pageStr = String.format("%d/%d", page() + 1, pageCount());
-        g.drawCenteredString(this.font, Component.literal(pageStr),
-                centerX, centerY + RouletteTheme.PAGE_INDICATOR_Y_OFFSET, RouletteTheme.TEXT_PAGE);
+        FoxDraw.textCentered(g, this.font, Component.literal(pageStr), centerX,
+                centerY + RouletteTheme.PAGE_INDICATOR_Y_OFFSET, FoxPalette.TEXT_FAINT);
     }
 
-    private void layoutAndDrawPath(GuiGraphics g, int mouseX, int mouseY) {
-        int pathY = centerY + RouletteTheme.PATH_Y_OFFSET;
-        String prefix = Component.translatable("gui.foxmodelloader.roulette.path.prefix").getString();
-        String rootLabel = Component.translatable("gui.foxmodelloader.roulette.path.root").getString();
-        int prefixW = this.font.width(prefix);
-        int sep = this.font.width(" > ");
-        int total = prefixW;
+    private void renderBreadcrumb(GuiGraphics g, int mouseX, int mouseY) {
+        int y = centerY + BREADCRUMB_OFFSET_Y;
+        int separatorWidth = this.font.width(" > ");
+        int total = 0;
         for (int i = 0; i < navigationStack.size(); i++) {
-            String s = navigationStack.get(i).getLeft();
-            total += this.font.width(StringUtils.isBlank(s) ? rootLabel : s);
-            if (i < navigationStack.size() - 1) total += sep;
+            total += this.font.width(segmentLabel(i));
+            if (i < navigationStack.size() - 1) total += separatorWidth;
         }
         int x = centerX - total / 2;
-        g.drawString(this.font, prefix, x, pathY, RouletteTheme.TEXT_PATH_DIM, true);
-        x += prefixW;
-
-        hoveredPathSegment = -1;
         for (int i = 0; i < navigationStack.size(); i++) {
-            String raw = navigationStack.get(i).getLeft();
-            String s = StringUtils.isBlank(raw) ? rootLabel : raw;
-            int w = this.font.width(s);
-            boolean isLast = i == navigationStack.size() - 1;
-            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= pathY - 2 && mouseY < pathY + 10;
-            int color = isLast ? RouletteTheme.TEXT_PATH_CUR : (hover ? 0xFFFFFFFF : RouletteTheme.TEXT_PATH_DIM);
-            g.drawString(this.font, s, x, pathY, color, true);
-            if (hover && !isLast) {
-                g.fill(x, pathY + 9, x + w, pathY + 10, color);
-                hoveredPathSegment = i;
+            String label = segmentLabel(i);
+            int w = this.font.width(label);
+            boolean last = i == navigationStack.size() - 1;
+            boolean hover = !last && inside(mouseX, mouseY, x, y - 2, w, BREADCRUMB_HIT_H);
+            FoxDraw.text(g, this.font, label, x, y,
+                    last ? FoxPalette.ACCENT : hover ? FoxPalette.TEXT : FoxPalette.TEXT_FAINT);
+            if (hover) {
+                FoxDraw.hline(g, x, y + 10, w, FoxPalette.ACCENT_LINE);
+                final int index = i;
+                hitLogical(x, y - 2, w, BREADCRUMB_HIT_H, null, () -> {
+                    playClick();
+                    navigateTo(index);
+                });
             }
             x += w;
-            if (i < navigationStack.size() - 1) {
-                g.drawString(this.font, " > ", x, pathY, RouletteTheme.TEXT_SEPARATOR, true);
-                x += sep;
+            if (!last) {
+                FoxDraw.text(g, this.font, " > ", x, y, FoxPalette.TEXT_FAINT);
+                x += separatorWidth;
             }
         }
     }
@@ -558,62 +621,63 @@ public class UnifiedRouletteScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (hoveredPrev) {
-            playClick();
-            previousPage();
-            return true;
-        }
-        if (hoveredNext) {
-            playClick();
-            nextPage();
-            return true;
-        }
-        if (hoveredPathSegment >= 0 && hoveredPathSegment < navigationStack.size() - 1) {
-            playClick();
-            navigateTo(hoveredPathSegment);
-            return true;
-        }
-        if (hoveredEdit) {
-            playClick();
-            Minecraft.getInstance().setScreen(new CustomRouletteEditorScreen(lastModelId, renderContext));
-            return true;
-        }
-        if (hoveredGearIndex >= 0) {
-            playClick();
-            String value = currentProperties.getValueAt(hoveredGearIndex);
-            if (value.startsWith("#")) {
-                String sub = value.substring(1);
-                if (hasConfigGroup(sub)) {
-                    Minecraft.getInstance().setScreen(new ModelSettingsScreen(renderContext, animatableModel, this, sub, false));
-                    return true;
-                }
-            }
-        }
-        if (hoveredIndex >= 0) {
-            playClick();
-            String key = currentProperties.getKeyAt(hoveredIndex);
-            if ("#return".equals(key)) navigateBack();
-            else if (key.startsWith("#")) navigateToSubmenu(key);
-            else playAnimation(key);
-            return true;
-        }
-        double cdx = logicalMouseX(mouseX) - centerX;
-        double cdy = logicalMouseY(mouseY) - centerY;
-        if (cdx * cdx + cdy * cdy <= RouletteTheme.WHEEL_INNER_R * RouletteTheme.WHEEL_INNER_R) {
-            if (animatableModel.getEntity() == Minecraft.getInstance().player) {
-                AnimationLockEvent.toggleLock();
-            } else {
-                NetworkHandler.sendToServer(C2SPlayAnimationPacket.createWithIndex(animatableModel.getEntity().getId()));
-                onClose();
-            }
+        if (button == 0 && clickWheel(logicalMouseX(mouseX), logicalMouseY(mouseY))) {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    private boolean clickWheel(int mouseX, int mouseY) {
+        updateHover(mouseX, mouseY);
+        if (hoveredGearIndex >= 0) {
+            playClick();
+            openGearConfig(hoveredGearIndex);
+            return true;
+        }
+        if (hoveredIndex >= 0) {
+            playClick();
+            activate(hoveredIndex);
+            return true;
+        }
+        double dx = mouseX - centerX;
+        double dy = mouseY - centerY;
+        if (dx * dx + dy * dy <= RouletteTheme.WHEEL_INNER_R * RouletteTheme.WHEEL_INNER_R) {
+            clickedCenter();
+            return true;
+        }
+        return false;
+    }
+
+    private void activate(int index) {
+        String key = currentProperties.getKeyAt(index);
+        if ("#return".equals(key)) navigateBack();
+        else if (key.startsWith("#")) navigateToSubmenu(key);
+        else playAnimation(key, index);
+    }
+
+    private void openGearConfig(int index) {
+        String value = currentProperties.getValueAt(index);
+        if (!value.startsWith("#")) return;
+        String sub = value.substring(1);
+        if (hasConfigGroup(sub)) {
+            Minecraft.getInstance().setScreen(new ModelSettingsScreen(renderContext, animatableModel, this, sub,
+                    false));
+        }
+    }
+
+    private void clickedCenter() {
+        if (animatableModel.getEntity() == Minecraft.getInstance().player) {
+            AnimationLockEvent.toggleLock();
+        } else {
+            NetworkHandler.sendToServer(C2SPlayAnimationPacket.createWithIndex(animatableModel.getEntity().getId()));
+            onClose();
+        }
+    }
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (scrollY < 0.0) nextPage(); else previousPage();
+        if (scrollY < 0.0) nextPage();
+        else previousPage();
         return true;
     }
 
@@ -644,7 +708,9 @@ public class UnifiedRouletteScreen extends Screen {
     private void navigateToSubmenu(String value) {
         if (navigationStack.size() > 5) {
             LocalPlayer p = Minecraft.getInstance().player;
-            if (p != null) p.sendSystemMessage(Component.translatable("gui.foxmodelloader.roulette.too_long"));
+            if (p != null) {
+                p.sendSystemMessage(Component.translatable("gui.foxmodelloader.roulette.too_long"));
+            }
             return;
         }
         String sub = value.substring(1);
@@ -663,15 +729,15 @@ public class UnifiedRouletteScreen extends Screen {
         Minecraft.getInstance().setScreen(null);
     }
 
-    private void playAnimation(String key) {
+    private void playAnimation(String key, int index) {
         LocalPlayer player = Minecraft.getInstance().player;
         Entity entity = animatableModel.getEntity();
         boolean online = NetworkHandler.isClientConnected();
-        AnimationRouletteDebugLog.info("client select key={} online={} custom={} hoveredIndex={} model={} entityId={}",
-                key, online, usingCustomLayout, hoveredIndex, lastModelId, entity == null ? -1 : entity.getId());
+        AnimationRouletteDebugLog.info("client select key={} online={} custom={} index={} model={} entityId={}",
+                key, online, usingCustomLayout, index, lastModelId, entity == null ? -1 : entity.getId());
         if (online && entity != null) {
             if (usingCustomLayout) {
-                int realIndex = customOriginalIndexMap.getOrDefault(key, hoveredIndex);
+                int realIndex = customOriginalIndexMap.getOrDefault(key, index);
                 String realCategory = customOriginalCategoryMap.getOrDefault(key, StringPool.EMPTY);
                 AnimationRouletteDebugLog.info("client send custom key={} index={} category={} entityId={}",
                         key, realIndex, realCategory, entity.getId());
@@ -679,15 +745,16 @@ public class UnifiedRouletteScreen extends Screen {
                 else NetworkHandler.sendToServer(new C2SPlayAnimationPacket(realIndex, realCategory, entity.getId(), key));
             } else {
                 Pair<String, Integer> last = navigationStack.peekLast();
-                String submenu = (last != null && StringUtils.isNotBlank(last.getLeft())) ? last.getLeft() : StringPool.EMPTY;
+                String submenu = (last != null && StringUtils.isNotBlank(last.getLeft())) ? last.getLeft()
+                        : StringPool.EMPTY;
                 AnimationRouletteDebugLog.info("client send original key={} index={} category={} entityId={}",
-                        key, hoveredIndex, submenu, entity.getId());
-                if (entity == player) NetworkHandler.sendToServer(new C2SPlayAnimationPacket(hoveredIndex, submenu, key));
-                else NetworkHandler.sendToServer(new C2SPlayAnimationPacket(hoveredIndex, submenu, entity.getId(), key));
+                        key, index, submenu, entity.getId());
+                if (entity == player) NetworkHandler.sendToServer(new C2SPlayAnimationPacket(index, submenu, key));
+                else NetworkHandler.sendToServer(new C2SPlayAnimationPacket(index, submenu, entity.getId(), key));
             }
         } else if (player != null) {
-            AnimationRouletteDebugLog.info("client local fallback key={} model={}", key, lastModelId);
             PlayerCapability.get(player).ifPresent(cap -> cap.requestModelSwitch(key));
+            AnimationRouletteDebugLog.info("client local fallback key={} model={}", key, lastModelId);
         }
         if (player != null && GeneralConfig.PRINT_ANIMATION_ROULETTE_MSG.get()) {
             player.sendSystemMessage(Component.translatable("message.foxmodelloader.model.animation_roulette.play", key));
@@ -707,5 +774,199 @@ public class UnifiedRouletteScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    // ---- Board 21: roulette settings --------------------------------------
+
+    private static boolean boolValue(Supplier<Boolean> value) {
+        try {
+            return Boolean.TRUE.equals(value.get());
+        } catch (Exception exception) {
+            return false;
+        }
+    }
+
+    private static double doubleValue(Supplier<Double> value) {
+        try {
+            Double v = value.get();
+            return v != null ? v : 0.0d;
+        } catch (Exception exception) {
+            return 0.0d;
+        }
+    }
+
+    private static GeneralConfig.RouletteContentMode enumValue(
+            Supplier<GeneralConfig.RouletteContentMode> value) {
+        try {
+            GeneralConfig.RouletteContentMode v = value.get();
+            return v != null ? v : GeneralConfig.RouletteContentMode.ORIGINAL;
+        } catch (Exception exception) {
+            return GeneralConfig.RouletteContentMode.ORIGINAL;
+        }
+    }
+
+    /**
+     * Settings plate for the roulette (board 21). Every row is wired to the
+     * config key the mod already owns: the content mode, the play hint toggle,
+     * the global sound volume, the custom layout editor and the current model's
+     * own config forms.
+     */
+    public static final class RouletteSettingsPanel extends FoxPanelScreen {
+        private static final int PILL_W = 150;
+        private static final int PILL_H = 22;
+        private static final int DESC_OFFSET_Y = 12;
+        private static final int[] ROW_TOP = {10, 59, 96, 145, 182};
+        private static final int NOTE_TOP = 231;
+
+        private final String modelId;
+        private final ModelAssembly modelAssembly;
+        private final AnimatableEntity<?> animatable;
+        private final String groupName;
+
+        public RouletteSettingsPanel(String modelId, ModelAssembly modelAssembly, AnimatableEntity<?> animatable,
+                                     String groupName) {
+            super(Component.translatable("gui.foxmodelloader.roulette.settings.title"));
+            this.modelId = modelId;
+            this.modelAssembly = modelAssembly;
+            this.animatable = animatable;
+            this.groupName = groupName;
+        }
+
+        @Override
+        protected void init() {
+            relayout();
+            this.subtitle = Component.translatable("gui.foxmodelloader.roulette.settings.subtitle", modelId,
+                    groupName);
+            this.primaryLabel = Component.translatable("gui.foxmodelloader.roulette.settings.done");
+        }
+
+        private List<Tool> tools() {
+            return List.of(
+                    Tool.of(FoxIcon.ARROW_LEFT, Component.translatable("gui.back"), this::backToRoulette),
+                    Tool.of(FoxIcon.PENCIL, Component.translatable("gui.foxmodelloader.roulette.edit_action"),
+                            this::openLayoutEditor),
+                    Tool.of(FoxIcon.BOX,
+                            Component.translatable("gui.foxmodelloader.model_panel.setting.model_settings"),
+                            this::openModelSettings));
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            relayout();
+            drawPlate(g, mouseX, mouseY, tools());
+            renderRows(g, mouseX, mouseY);
+            super.render(g, mouseX, mouseY, partialTick);
+            drawTooltip(g, mouseX, mouseY);
+        }
+
+        private void renderRows(GuiGraphics g, int mouseX, int mouseY) {
+            contentModeRow(g, bodyTop() + ROW_TOP[0], mouseX, mouseY);
+            hintRow(g, bodyTop() + ROW_TOP[1], mouseX, mouseY);
+            volumeRow(g, bodyTop() + ROW_TOP[2], mouseX, mouseY);
+            actionRow(g, bodyTop() + ROW_TOP[3],
+                    Component.translatable("gui.foxmodelloader.roulette.editor.custom_layout"), null,
+                    Component.translatable("gui.foxmodelloader.model_panel.setting.edit"),
+                    this::openLayoutEditor, mouseX, mouseY);
+            actionRow(g, bodyTop() + ROW_TOP[4],
+                    Component.translatable("gui.foxmodelloader.model_panel.setting.model_settings"),
+                    Component.translatable("gui.foxmodelloader.model_panel.setting.model_settings.desc"),
+                    Component.translatable("gui.foxmodelloader.model_panel.setting.open"),
+                    this::openModelSettings, mouseX, mouseY);
+            FoxDraw.text(g, this.font,
+                    Component.translatable("gui.foxmodelloader.roulette.settings.note"), bodyLeft(),
+                    bodyTop() + NOTE_TOP, FoxPalette.TEXT_FAINT);
+        }
+
+        private void labelBlock(GuiGraphics g, int y, Component label, Component description) {
+            FoxDraw.text(g, this.font, label, bodyLeft(), y, FoxPalette.TEXT);
+            if (description != null) {
+                FoxDraw.text(g, this.font, description, bodyLeft(), y + DESC_OFFSET_Y, FoxPalette.TEXT_SOFT);
+            }
+        }
+
+        private void contentModeRow(GuiGraphics g, int y, int mouseX, int mouseY) {
+            labelBlock(g, y, Component.translatable("gui.foxmodelloader.roulette.settings.content_mode"),
+                    Component.translatable("gui.foxmodelloader.roulette.settings.content_mode.desc"));
+            int pillX = bodyRight() - PILL_W;
+            int pillY = y - 7;
+            boolean hover = inside(mouseX, mouseY, pillX, pillY, PILL_W, PILL_H);
+            FoxDraw.dropdown(g, this.font, contentModeLabel(), pillX, pillY, PILL_W, PILL_H, hover, false);
+            hit(pillX, pillY, PILL_W, PILL_H, null, this::cycleContentMode);
+        }
+
+        private void hintRow(GuiGraphics g, int y, int mouseX, int mouseY) {
+            boolean on = boolValue(GeneralConfig.PRINT_ANIMATION_ROULETTE_MSG);
+            labelBlock(g, y, Component.translatable("gui.foxmodelloader.model_panel.setting.sound_roulette_message"),
+                    Component.translatable("gui.foxmodelloader.model_panel.setting.sound_roulette_message.desc"));
+            int toggleX = bodyRight() - 24;
+            boolean hover = inside(mouseX, mouseY, toggleX, y + 2, 24, 12);
+            FoxDraw.toggle(g, toggleX, y + 2, on, hover);
+            hit(toggleX - 6, y - 4, 36, 22, null, () -> {
+                GeneralConfig.PRINT_ANIMATION_ROULETTE_MSG.set(!on);
+                GeneralConfig.PRINT_ANIMATION_ROULETTE_MSG.save();
+            });
+        }
+
+        private void volumeRow(GuiGraphics g, int y, int mouseX, int mouseY) {
+            labelBlock(g, y, Component.translatable("gui.foxmodelloader.model_panel.setting.sound_volume"),
+                    Component.translatable("gui.foxmodelloader.model_panel.setting.sound_volume.desc"));
+            int percent = (int) Math.round(doubleValue(GeneralConfig.SOUND_VOLUME));
+            int sliderX = bodyRight() - PILL_W;
+            int sliderW = PILL_W - 34;
+            boolean hover = inside(mouseX, mouseY, sliderX, y - 3, sliderW, 16);
+            FoxDraw.slider(g, sliderX, y, sliderW, percent / 100.0f, hover);
+            FoxDraw.textRight(g, this.font, Component.literal(percent + "%"), bodyRight(), y,
+                    FoxPalette.TEXT_SOFT);
+            hit(sliderX, y - 3, sliderW, 16, null, () -> applyVolume(sliderX, sliderW, mouseX));
+        }
+
+        private void applyVolume(int sliderX, int sliderW, int mouseX) {
+            int percent = Mth.clamp(Math.round((mouseX - sliderX) / (float) Math.max(1, sliderW) * 100.0f), 0, 100);
+            GeneralConfig.SOUND_VOLUME.set((double) percent);
+            GeneralConfig.SOUND_VOLUME.save();
+        }
+
+        private void actionRow(GuiGraphics g, int y, Component label, Component description, Component action,
+                               Runnable onClick, int mouseX, int mouseY) {
+            labelBlock(g, y, label, description);
+            boolean hover = inside(mouseX, mouseY, bodyLeft(), y - 6, bodyRight() - bodyLeft(), 30);
+            int textW = this.font.width(action);
+            FoxDraw.text(g, this.font, action, bodyRight() - textW - 10, y,
+                    hover ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT);
+            FoxDraw.icon(g, FoxIcon.CHEVRON_RIGHT, bodyRight() - 8, y, 8,
+                    hover ? FoxPalette.ACCENT : FoxPalette.TEXT_FAINT);
+            hit(bodyLeft(), y - 6, bodyRight() - bodyLeft(), 30, null, onClick);
+        }
+
+        private Component contentModeLabel() {
+            return UnifiedRouletteScreen.contentModeLabel();
+        }
+
+        private void cycleContentMode() {
+            GeneralConfig.RouletteContentMode next =
+                    enumValue(GeneralConfig.ROULETTE_CONTENT_MODE) == GeneralConfig.RouletteContentMode.CUSTOM
+                            ? GeneralConfig.RouletteContentMode.ORIGINAL
+                            : GeneralConfig.RouletteContentMode.CUSTOM;
+            GeneralConfig.ROULETTE_CONTENT_MODE.set(next);
+            GeneralConfig.ROULETTE_CONTENT_MODE.save();
+            invalidateLayoutCache();
+        }
+
+        private void backToRoulette() {
+            Minecraft.getInstance().setScreen(new UnifiedRouletteScreen(modelId, modelAssembly, animatable));
+        }
+
+        private void openLayoutEditor() {
+            Minecraft.getInstance().setScreen(new CustomRouletteEditorScreen(modelId, modelAssembly));
+        }
+
+        private void openModelSettings() {
+            Minecraft.getInstance().setScreen(new ModelSettingsScreen(modelAssembly, animatable, this, null, false));
+        }
+
+        @Override
+        protected void onPrimary() {
+            backToRoulette();
+        }
     }
 }

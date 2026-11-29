@@ -33,6 +33,7 @@ public final class NeoForgeCapabilities {
     public static Optional<ModelInfoCapability> getModelInfo(Player p) { return Optional.of(p.getData(MODEL_INFO)); }
     public static Optional<ProjectileModelCapability> getProjectileModel(Entity e) { return Optional.of(e.getData(PROJECTILE_MODEL)); }
     public static Optional<VehicleModelCapability> getVehicleModel(Entity e) { return Optional.of(e.getData(VEHICLE_MODEL)); }
+    public static Optional<VehicleModelCapability> getVehicleModelIfPresent(Entity e) { return e != null && e.hasData(VEHICLE_MODEL) ? Optional.of(e.getData(VEHICLE_MODEL)) : Optional.empty(); }
 
     private NeoForgeCapabilities() {}
 

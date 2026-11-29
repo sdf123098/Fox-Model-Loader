@@ -34,17 +34,19 @@ public final class ServerLivingEventHooks {
     }
 
     public static void onLivingTick(LivingEntity entity) {
-        if (EntityDataBridge.getPersistentData(entity).contains(SHIELD_BLOCK_COOLDOWN_TAG)) {
-        int ticks = EntityDataBridge.getPersistentData(entity).getInt(SHIELD_BLOCK_COOLDOWN_TAG);
+        var data = EntityDataBridge.getPersistentDataOrNull(entity);
+        if (data != null && data.contains(SHIELD_BLOCK_COOLDOWN_TAG)) {
+            int ticks = data.getInt(SHIELD_BLOCK_COOLDOWN_TAG);
             if (ticks > 0) {
-                EntityDataBridge.getPersistentData(entity).putInt(SHIELD_BLOCK_COOLDOWN_TAG, ticks - 1);
+                data.putInt(SHIELD_BLOCK_COOLDOWN_TAG, ticks - 1);
             } else {
-                EntityDataBridge.getPersistentData(entity).remove(SHIELD_BLOCK_COOLDOWN_TAG);
+                data.remove(SHIELD_BLOCK_COOLDOWN_TAG);
             }
         }
     }
 
     public static boolean isShieldBlockOnCooldown(LivingEntity livingEntity) {
-        return EntityDataBridge.getPersistentData(livingEntity).contains(SHIELD_BLOCK_COOLDOWN_TAG);
+        var data = EntityDataBridge.getPersistentDataOrNull(livingEntity);
+        return data != null && data.contains(SHIELD_BLOCK_COOLDOWN_TAG);
     }
 }
