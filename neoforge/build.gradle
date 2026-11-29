@@ -82,6 +82,7 @@ if (isCurseForgeDist) {
     tasks.named('compileJava', JavaCompile) {
         source = files(
                 fileTree(rootProject.file('common/src/main/java')),
+                fileTree('src/main/java'),
                 fileTree('src/neoforge/java'),
                 fileTree(rootProject.file('common/src/curseforge/java')),
                 fileTree('src/curseforge/java')

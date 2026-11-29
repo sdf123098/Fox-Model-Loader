@@ -59,7 +59,9 @@ class ArchitectureBoundaryTest {
 
     // ---- 分支适配（§10.4：按分支自身依赖边界执行）----
     /** NeoForge 单体分支（neo1.21.1 / neo26.x）：整个源码即 loader 代码，跳过平台 API 检查。 */
-    private static final boolean CHECK_PLATFORM_API = true;
+    // 合并为单仓后不再存在「与加载器无关的 common 模块」：common 源码与 loader 源码同模块编译，
+    // 该规则失去被检查对象（与原 NeoForge 单体分支一致）。
+    private static final boolean CHECK_PLATFORM_API = false;
 
     /** GL 渲染/探测边界包（RULE-GFX-2，按分支实际分布）。 */
     private static final String[] GL_BOUNDARY_PACKAGES = { "com/micaftic/morpher/core/gpu", "com/micaftic/morpher/client/renderer", "com/micaftic/morpher/client/event" };
