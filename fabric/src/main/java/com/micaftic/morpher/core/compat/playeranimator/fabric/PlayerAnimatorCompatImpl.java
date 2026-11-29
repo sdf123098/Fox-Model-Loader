@@ -2,94 +2,167 @@ package com.micaftic.morpher.core.compat.playeranimator.fabric;
 
 import net.minecraft.client.player.AbstractClientPlayer;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Optional;
+
 public final class PlayerAnimatorCompatImpl {
+    private static final boolean HAS_LEGACY_PLAYER_ANIM = hasClass("dev.kosmx.playerAnim.api.IPlayer");
+    private static final boolean HAS_MODERN_PLAYER_ANIM = hasClass("com.zigythebird.playeranim.api.PlayerAnimationAccess");
+    private static final boolean HAS_BETTER_COMBAT_STACK = hasClass("net.bettercombat.client.animation.AttackAnimationStack");
+    private static final boolean HAS_BETTER_COMBAT_SUBSTACK = hasClass("net.bettercombat.client.animation.AttackAnimationSubStack");
+    private static final boolean PLAYER_ANIM_LOADED = HAS_LEGACY_PLAYER_ANIM || HAS_MODERN_PLAYER_ANIM;
+    private static final boolean ANY_LOADED = HAS_BETTER_COMBAT_STACK || HAS_BETTER_COMBAT_SUBSTACK || PLAYER_ANIM_LOADED;
+
+    private static final ClassValue<Optional<Method>> IS_ACTIVE_METHOD = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            try {
+                return Optional.of(type.getMethod("isActive"));
+            } catch (ReflectiveOperationException ignored) {
+                return Optional.empty();
+            }
+        }
+    };
+
+    private static final ClassValue<Optional<Method>> PLAYER_ANIM_GETTER = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            for (String methodName : new String[] { "getAnimationStack", "playerAnimator_getAnimation", "getAnimation" }) {
+                try {
+                    return Optional.of(type.getMethod(methodName));
+                } catch (ReflectiveOperationException ignored) {
+                }
+            }
+            return Optional.empty();
+        }
+    };
+
+    private static final ClassValue<Optional<Field>> LEGACY_ATTACK_FIELD = new ClassValue<>() {
+        @Override
+        protected Optional<Field> computeValue(Class<?> type) {
+            return findAccessibleField(type, "attackAnimation");
+        }
+    };
+
+    private static final ClassValue<Optional<Field>> LEGACY_BASE_FIELD = new ClassValue<>() {
+        @Override
+        protected Optional<Field> computeValue(Class<?> type) {
+            return findAccessibleField(type, "base");
+        }
+    };
+
+    private static final class BetterCombatHolder {
+        static final Object ID;
+        static final Method GET_LAYER;
+
+        static {
+            Object id = null;
+            Method getLayer = null;
+            try {
+                ClassLoader loader = PlayerAnimatorCompatImpl.class.getClassLoader();
+                Class<?> stackType = Class.forName("net.bettercombat.client.animation.AttackAnimationStack", false, loader);
+                id = stackType.getField("ID").get(null);
+                Class<?> accessType = Class.forName("com.zigythebird.playeranim.api.PlayerAnimationAccess", false, loader);
+                for (Method method : accessType.getMethods()) {
+                    if (method.getName().equals("getPlayerAnimationLayer") && method.getParameterCount() == 2
+                            && method.getParameterTypes()[0].isAssignableFrom(AbstractClientPlayer.class)
+                            && (id == null || method.getParameterTypes()[1].isInstance(id))) {
+                        getLayer = method;
+                        break;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            ID = id;
+            GET_LAYER = getLayer;
+        }
+    }
 
     private PlayerAnimatorCompatImpl() {
     }
 
     public static boolean isLoaded() {
-        return hasClass("dev.kosmx.playerAnim.api.IPlayer")
-                || hasClass("com.zigythebird.playeranim.api.PlayerAnimationAccess");
+        return PLAYER_ANIM_LOADED;
     }
 
     public static boolean isPlayerAnimated(AbstractClientPlayer abstractClientPlayer) {
-        if (abstractClientPlayer == null) {
+        if (abstractClientPlayer == null || !ANY_LOADED) {
             return false;
         }
-        if (hasClass("net.bettercombat.client.animation.AttackAnimationStack")) {
+        if (HAS_BETTER_COMBAT_STACK) {
             return isBetterCombatAttackActive(abstractClientPlayer);
         }
-        if (hasClass("net.bettercombat.client.animation.AttackAnimationSubStack")) {
+        if (HAS_BETTER_COMBAT_SUBSTACK) {
             return isLegacyBetterCombatAttackActive(abstractClientPlayer);
         }
-        if (!isLoaded()) {
+        if (!PLAYER_ANIM_LOADED) {
             return false;
         }
-        for (String methodName : new String[] { "getAnimationStack", "playerAnimator_getAnimation", "getAnimation" }) {
-            try {
-                Object animation = abstractClientPlayer.getClass().getMethod(methodName).invoke(abstractClientPlayer);
-                if (isActive(animation)) {
-                    return true;
-                }
-            } catch (ReflectiveOperationException ignored) {
-                // Try the next Player Animator API name supported by this version.
-            }
+        Optional<Method> getter = PLAYER_ANIM_GETTER.get(abstractClientPlayer.getClass());
+        if (getter.isEmpty()) {
+            return false;
         }
-        return false;
+        try {
+            return isActive(getter.get().invoke(abstractClientPlayer));
+        } catch (ReflectiveOperationException ignored) {
+            return false;
+        }
     }
 
     private static boolean isBetterCombatAttackActive(AbstractClientPlayer player) {
-        try {
-            ClassLoader loader = PlayerAnimatorCompatImpl.class.getClassLoader();
-            Class<?> stackType = Class.forName("net.bettercombat.client.animation.AttackAnimationStack", false, loader);
-            Object id = stackType.getField("ID").get(null);
-            Class<?> accessType = Class.forName("com.zigythebird.playeranim.api.PlayerAnimationAccess", false, loader);
-            for (java.lang.reflect.Method method : accessType.getMethods()) {
-                if (method.getName().equals("getPlayerAnimationLayer") && method.getParameterCount() == 2
-                        && method.getParameterTypes()[0].isInstance(player)
-                        && method.getParameterTypes()[1].isInstance(id)) {
-                    return isActive(method.invoke(null, player, id));
-                }
-            }
-        } catch (ReflectiveOperationException ignored) {
-            // Better Combat's current attack layer is unavailable; fail closed.
+        Method getLayer = BetterCombatHolder.GET_LAYER;
+        Object id = BetterCombatHolder.ID;
+        if (getLayer == null || id == null) {
+            return false;
         }
-        return false;
+        try {
+            return isActive(getLayer.invoke(null, player, id));
+        } catch (ReflectiveOperationException ignored) {
+            return false;
+        }
     }
 
     private static boolean isLegacyBetterCombatAttackActive(AbstractClientPlayer player) {
+        Optional<Field> attack = LEGACY_ATTACK_FIELD.get(player.getClass());
+        if (attack.isEmpty()) {
+            return false;
+        }
         try {
-            java.lang.reflect.Field attack = findField(player.getClass(), "attackAnimation");
-            if (attack == null) {
+            Object subStack = attack.get().get(player);
+            if (subStack == null) {
                 return false;
             }
-            if (!attack.trySetAccessible()) {
+            Optional<Field> base = LEGACY_BASE_FIELD.get(subStack.getClass());
+            if (base.isEmpty()) {
                 return false;
             }
-            Object subStack = attack.get(player);
-            java.lang.reflect.Field base = findField(subStack.getClass(), "base");
-            if (base == null || !base.trySetAccessible()) {
-                return false;
-            }
-            return isActive(base.get(subStack));
+            return isActive(base.get().get(subStack));
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             return false;
         }
     }
 
-    private static java.lang.reflect.Field findField(Class<?> type, String name) {
+    private static Optional<Field> findAccessibleField(Class<?> type, String name) {
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
             try {
-                return current.getDeclaredField(name);
+                Field field = current.getDeclaredField(name);
+                if (field.trySetAccessible()) {
+                    return Optional.of(field);
+                }
+                return Optional.empty();
             } catch (NoSuchFieldException ignored) {
-                // Mixin fields can live on AbstractClientPlayer while the runtime player is a subclass.
             }
         }
-        return null;
+        return Optional.empty();
     }
 
     private static boolean isActive(Object animation) throws ReflectiveOperationException {
-        return animation != null && Boolean.TRUE.equals(animation.getClass().getMethod("isActive").invoke(animation));
+        if (animation == null) {
+            return false;
+        }
+        Optional<Method> method = IS_ACTIVE_METHOD.get(animation.getClass());
+        return method.isPresent() && Boolean.TRUE.equals(method.get().invoke(animation));
     }
 
     private static boolean hasClass(String name) {

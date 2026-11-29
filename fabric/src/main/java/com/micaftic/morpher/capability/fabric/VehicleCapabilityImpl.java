@@ -13,10 +13,19 @@ public final class VehicleCapabilityImpl {
     private VehicleCapabilityImpl() {
     }
 
+    private static final boolean IS_CLIENT = FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT;
+
     public static Optional<VehicleCapability> get(Entity entity) {
-        if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT || !entity.level().isClientSide()) {
+        if (!IS_CLIENT || entity == null || !entity.level().isClientSide()) {
             return Optional.empty();
         }
         return VehicleCapabilityClientStore.get(entity);
+    }
+
+    public static Optional<VehicleCapability> getIfPresent(Entity entity) {
+        if (!IS_CLIENT || entity == null || !entity.level().isClientSide()) {
+            return Optional.empty();
+        }
+        return VehicleCapabilityClientStore.getIfPresent(entity);
     }
 }
