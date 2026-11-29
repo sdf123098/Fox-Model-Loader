@@ -18,6 +18,13 @@ public class VehicleModelCapability implements ValueIOSerializable {
         return Optional.of(entity.getData(NeoForgeCapabilityTypes.VEHICLE_MODEL));
     }
 
+    public static Optional<VehicleModelCapability> getIfPresent(Entity entity) {
+        if (entity == null || !entity.hasData(NeoForgeCapabilityTypes.VEHICLE_MODEL)) {
+            return Optional.empty();
+        }
+        return Optional.of(entity.getData(NeoForgeCapabilityTypes.VEHICLE_MODEL));
+    }
+
     private String ownerModelId = "default";
     private String ownerTexture = "";
     private String rouletteAnimation = "";
