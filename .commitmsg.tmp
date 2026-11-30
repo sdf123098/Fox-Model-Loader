@@ -1,5 +1,0 @@
-docs: 旧版本发行说明归档到 docs/releases/
-
-- RELEASE_NOTES_1.2.x 从仓库根移到 docs/releases/v1.2.x/，与既有的
-  docs/releases/v1.1.x 保持同一约定，仓库根只留当前版本相关文件。
-- 移除上一条提交误带入的临时文件 .commitmsg.tmp。
