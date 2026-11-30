@@ -151,13 +151,24 @@ Java 21 is required for 1.21.1; Java 25 for 26.x. Run `./gradlew build` for the 
 
 ## Publishing GitHub Releases
 
-From this repository, upload the workspace's eight standard `Release/` JARs with Python 3.11+ and an authenticated [GitHub CLI](https://cli.github.com/manual/gh_release_create):
+Releases now cover all four version repositories at once, so the publisher lives in the
+workspace: `scripts/upload_release.py` (Python 3.11+ and an authenticated
+[GitHub CLI](https://cli.github.com/manual/gh_release_create)).
 
 ```powershell
-python scripts/upload-release.py --dry-run
-python scripts/upload-release.py
+# from the workspace root (the folder that contains the four Fox-Model-Loader-<version> repos)
+python scripts/build_all.py                       # build every version, both loaders, both distributions
+python scripts/upload_release.py --dry-run        # validate the eight native JARs offline
+python scripts/upload_release.py                  # create v<version> as a draft, upload, verify, publish
+python scripts/upload_release.py --include-curseforge   # attach the CurseForge JARs as well
 ```
 
-The script validates the build index, mod identity, icon, native binaries and SHA-256 values before uploading. It creates `v<version>` as a draft, uploads the eight JARs, verifies their remote digests, and publishes only after all checks pass. Reruns skip identical assets and resume incomplete drafts; conflicting assets are never overwritten. `--dry-run` validates local files without contacting GitHub. Use `--draft` to keep the release unpublished, `--workspace <folder>` for another build workspace, or `--tag`, `--target`, `--repo` and `--notes-file` to select a different release.
+The publisher verifies every JAR before touching GitHub: mod identity and version against each
+repository's `gradle.properties`, the brand icon, the six native binaries and their
+`native-manifest.json` digests (native JARs only — CurseForge JARs must contain none), and the
+SHA-256 table in the release notes. Reruns resume drafts, skip identical assets and never delete
+a conflicting asset. Upload records land in `<workspace>/docs/release-records/<date>/`.
 
-The default release notes are [docs/releases/v2.1/RELEASE_NOTES.md](docs/releases/v2.1/RELEASE_NOTES.md). Edit the notes before publishing; checksum tables must match the current JARs. Upload records go to `D:/SparkleMorpher/docs/YYYY-MM-DD/fox-release-upload-*/result.json`; override their base directory with `--record-dir`. The uploader requires the workspace's `artifacts.json` and `icon.png`, alongside `Release/`.
+This repository no longer ships its own uploader: the pre-merge script depended on the old
+eight-variant `Release/` + `artifacts.json` layout and cannot work here.
+
