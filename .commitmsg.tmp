@@ -1,0 +1,8 @@
+chore: 清理合并后残留的旧模板与死文件
+
+- 删除 ci/ci.yml.template：SparkleMorpher 1.2.2 时期的六分支 CI 模板，分支名
+  （fa26.1.2 / neo26.2 等）与当前单仓双加载器矩阵完全不符，且无任何引用；
+  实际 CI 已由 .github/workflows/ci.yml 承担。
+- 删除 neoforge/src/main/java/.../BufferSourceMixin.java.disabled：未接入
+  mixins.json、不参与编译的停用文件（仅 26.3 / 26.2 存在）。
+- 删除未跟踪的 loader 开发日志目录 logs/。
