@@ -129,6 +129,7 @@ level_javap.txt
 
 # 运行时日志（游戏/测试产生，勿入库）
 fabric/logs/
+neoforge/logs/
 
 # Keep original compile-only compatibility inputs reproducible.
 !libs/**/*.jar
