@@ -1,0 +1,51 @@
+package com.micaftic.morpher.command;
+
+import com.micaftic.morpher.YesSteveModel;
+import com.micaftic.morpher.command.subcommands.*;
+import com.mojang.brigadier.CommandDispatcher;
+import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+
+public class RootCommand {
+
+    private static final String ROOT_NAME = "ysm";
+    /** 复兴版对外的主命令名；和历史名字 ysm 并存，两个都能用。 */
+    private static final String ROOT_ALIAS = "fmlr";
+
+    public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        registerTree(dispatcher, ROOT_NAME);
+        registerTree(dispatcher, ROOT_ALIAS);
+    }
+
+    private static void registerTree(CommandDispatcher<CommandSourceStack> dispatcher, String rootName) {
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(rootName);
+        root.then(ModelCommand.register());
+        root.then(AuthCommand.register());
+        root.then(ExportCommand.register());
+        root.then(PlayAnimationCommand.register());
+        root.then(MoLangCommand.register());
+        root.then(PingCommand.register());
+        dispatcher.register(root);
+    }
+
+    public static void registerFallbackCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        registerFallbackTree(dispatcher, ROOT_NAME);
+        registerFallbackTree(dispatcher, ROOT_ALIAS);
+    }
+
+    private static void registerFallbackTree(CommandDispatcher<CommandSourceStack> dispatcher, String rootName) {
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(rootName);
+        root.then(Commands.argument("any", StringArgument.greedyString()).executes(commandContext -> {
+            if (commandContext.getSource().isPlayer()) {
+                commandContext.getSource().sendSystemMessage(YesSteveModel.getUnavailableComponent());
+                return 1;
+            }
+            commandContext.getSource().sendSystemMessage(Component.literal(YesSteveModel.getErrorMessage()));
+            return 1;
+        }));
+        dispatcher.register(root);
+    }
+}
