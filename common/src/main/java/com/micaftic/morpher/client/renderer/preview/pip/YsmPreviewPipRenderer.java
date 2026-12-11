@@ -38,6 +38,18 @@ public final class YsmPreviewPipRenderer extends PictureInPictureRenderer<YsmPre
         }
     }
 
+    /**
+     * Vertical origin of the model inside the picture-in-picture texture.
+     *
+     * <p>{@code PictureInPictureRenderer} defaults to the full texture height (model pinned to
+     * the bottom edge); the vanilla entity renderer uses half the height so the model is centred
+     * and grows upwards. Previews were authored against that behaviour, so match it.</p>
+     */
+    @Override
+    protected float getTranslateY(int height, int guiScale) {
+        return height / 2.0f;
+    }
+
     @Override
     protected String getTextureLabel() {
         return "foxmodelloader_model_preview";
