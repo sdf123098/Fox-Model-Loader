@@ -76,7 +76,7 @@ public class RootClientCommand {
     };
 
     public static void registerClientCommands(CommandDispatcher<CommandSourceStack> commandDispatcher) {
-        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(ROOT_NAME).requires(commandSourceStack -> YSMMessageFormatter.isCurrentClientPlayer(commandSourceStack.getEntity()));
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(ROOT_NAME).requires(YSMMessageFormatter.commandPermission(0));
         root.then(MoLangCommand.register());
         root.then(WatchCommand.register());
         root.then(DebugCommand.register());
