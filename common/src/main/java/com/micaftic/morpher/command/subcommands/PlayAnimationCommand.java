@@ -27,7 +27,7 @@ public class PlayAnimationCommand {
 
     public static LiteralArgumentBuilder<CommandSourceStack> register() {
         LiteralArgumentBuilder<CommandSourceStack> play = Commands.literal(PLAY_NAME).requires(YSMMessageFormatter.commandPermission(2));
-        play.then(Commands.argument(TARGETS_NAME, EntityArgument.players()).then(Commands.argument(ANIMATION_NAME, StringArgument.string()).executes(PlayAnimationCommand::playAnimation)));
+        play.then(Commands.argument(TARGETS_NAME, EntityArgument.players()).then(Commands.argument(ANIMATION_NAME, StringArgument.string()).suggests(CommandRegistry.ANIMATION_NAMES).executes(PlayAnimationCommand::playAnimation)));
         return play;
     }
 

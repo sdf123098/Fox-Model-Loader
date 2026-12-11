@@ -39,8 +39,8 @@ public class WatchCommand {
         LiteralArgumentBuilder<CommandSourceStack> var = Commands.literal(VAR_NAME);
         LiteralArgumentBuilder<CommandSourceStack> state = Commands.literal(STATE_NAME);
         LiteralArgumentBuilder<CommandSourceStack> clear = Commands.literal(CLEAR_NAME);
-        Supplier<RequiredArgumentBuilder<CommandSourceStack, String>> exp = () -> Commands.argument(EXP_NAME, StringArgument.greedyString());
-        Supplier<RequiredArgumentBuilder<CommandSourceStack, String>> controller = () -> Commands.argument(CONTROLLER_NAME, StringArgument.greedyString());
+        Supplier<RequiredArgumentBuilder<CommandSourceStack, String>> exp = () -> Commands.argument(EXP_NAME, StringArgument.greedyString()).suggests(RootClientCommand.VARS_SUGGESTION_PROVIDER);
+        Supplier<RequiredArgumentBuilder<CommandSourceStack, String>> controller = () -> Commands.argument(CONTROLLER_NAME, StringArgument.greedyString()).suggests(RootClientCommand.CONTROLLERS_SUGGESTION_PROVIDER);
         watch.then(var.then((exp.get()).executes(WatchCommand::watchVar)));
         watch.then(state.then((controller.get()).executes(WatchCommand::watchState)));
         watch.then(clear.executes(WatchCommand::watchClear));

@@ -53,7 +53,7 @@ public class MoLangCommand {
         LiteralArgumentBuilder<CommandSourceStack> remove = Commands.literal(REMOVE_NAME);
         LiteralArgumentBuilder<CommandSourceStack> execute = Commands.literal(EXECUTE_NAME);
         Supplier<RequiredArgumentBuilder<CommandSourceStack, String>> expName = () -> Commands.argument(EXP_NAME_NAME, StringArgument.string());
-        Supplier<RequiredArgumentBuilder<CommandSourceStack, String>> exp = () -> Commands.argument(EXP_NAME, StringArgument.greedyString());
+        Supplier<RequiredArgumentBuilder<CommandSourceStack, String>> exp = () -> Commands.argument(EXP_NAME, StringArgument.greedyString()).suggests(RootClientCommand.VARS_SUGGESTION_PROVIDER);
         watch.then(add.then(pre.then((expName.get()).then((exp.get()).executes(commandContext -> addWatch(commandContext, MolangWatchRegistry.EvaluationPhase.PRE_ANIMATION))))).then(post.then((expName.get()).then((exp.get()).executes(commandContext2 -> addWatch(commandContext2, MolangWatchRegistry.EvaluationPhase.POST_ANIMATION)))))).then(remove.then((expName.get()).executes(MoLangCommand::removeWatch))).then(clear.executes(MoLangCommand::clearWatch));
         molang.then(watch).then(execute.then((exp.get()).executes(MoLangCommand::executeExperssion)));
         return molang;

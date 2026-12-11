@@ -25,6 +25,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import com.micaftic.morpher.core.api.command.CommandSuggestions;
+import com.micaftic.morpher.core.api.command.YsmSuggestions;
 
 import net.minecraft.resources.Identifier;
 import com.micaftic.morpher.core.api.PlatformAPI;
@@ -37,7 +38,7 @@ public class RootClientCommand {
 
     private static final String ROOT_NAME = "ysmclient";
 
-    public static final SuggestionProvider<CommandSourceStack> VARS_SUGGESTION_PROVIDER = (context, builder) -> {
+    public static final SuggestionProvider<CommandSourceStack> VARS_SUGGESTION_PROVIDER = YsmSuggestions.clientLocal((context, builder) -> {
         if (context.getSource() != null && !PlatformAPI.isServer()) {
             return getActiveGeoModel().map(geo -> {
                 HashSet<String> set = Sets.newHashSet();
@@ -66,14 +67,14 @@ public class RootClientCommand {
             }).orElseGet(Suggestions::empty);
         }
         return Suggestions.empty();
-    };
+    });
 
-    public static final SuggestionProvider<CommandSourceStack> CONTROLLERS_SUGGESTION_PROVIDER = (commandContext, suggestionsBuilder) -> {
+    public static final SuggestionProvider<CommandSourceStack> CONTROLLERS_SUGGESTION_PROVIDER = YsmSuggestions.clientLocal((commandContext, suggestionsBuilder) -> {
         if (commandContext.getSource() != null && !PlatformAPI.isServer()) {
             return getActiveGeoModel().map(geo -> CommandSuggestions.suggest(geo.getAnimationData().getAnimationControllers().stream().map(IAnimationController::getName).collect(Collectors.toSet()), suggestionsBuilder)).orElseGet(Suggestions::empty);
         }
         return Suggestions.empty();
-    };
+    });
 
     public static void registerClientCommands(CommandDispatcher<CommandSourceStack> commandDispatcher) {
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(ROOT_NAME).requires(YSMMessageFormatter.commandPermission(0));

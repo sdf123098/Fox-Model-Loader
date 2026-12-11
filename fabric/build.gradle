@@ -4,6 +4,17 @@ plugins {
 
 loom {
     accessWidenerPath = file('src/main/resources/foxmodelloader.accesswidener')
+    runs {
+        server {
+            server()
+            runDir "run-server"
+        }
+        client {
+            client()
+            // Override with -PysmClientRunDir=... to run a second client next to an open one.
+            runDir(project.findProperty("ysmClientRunDir") ?: "run")
+        }
+    }
 }
 
 configurations {

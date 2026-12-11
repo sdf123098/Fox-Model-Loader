@@ -43,7 +43,7 @@ public class AuthCommand {
     public static LiteralArgumentBuilder<CommandSourceStack> register() {
         LiteralArgumentBuilder<CommandSourceStack> AUTH = Commands.literal(AUTH_NAME).requires(YSMMessageFormatter.commandPermission(2));
         RequiredArgumentBuilder<CommandSourceStack, EntitySelector> targets = Commands.argument(TARGETS_NAME, EntityArgument.players());
-        RequiredArgumentBuilder<CommandSourceStack, String> modelId = Commands.argument(MODEL_ID_NAME, StringArgument.string());
+        RequiredArgumentBuilder<CommandSourceStack, String> modelId = Commands.argument(MODEL_ID_NAME, StringArgument.string()).suggests(CommandRegistry.MODEL_IDS);
         AUTH.then(targets.then(Commands.literal(ADD_NAME).then(modelId.executes(AuthCommand::addAuthModel))));
         AUTH.then(targets.then(Commands.literal(REMOVE_NAME).then(modelId.executes(AuthCommand::removeAuthModel))));
         AUTH.then(targets.then(Commands.literal(ALL_NAME).executes(AuthCommand::addAllAuthModel)));

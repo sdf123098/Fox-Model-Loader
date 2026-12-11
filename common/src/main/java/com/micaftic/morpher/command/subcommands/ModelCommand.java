@@ -65,8 +65,8 @@ public class ModelCommand {
         model.then(Commands.literal(DISABLE_NAME).then(Commands.argument(PLAYERS_NAME, EntityArgument.players()).then(Commands.argument(ARG_VALUE, BooleanArgument.bool()).executes(ModelCommand::disableModel))));
         LiteralArgumentBuilder<CommandSourceStack> set = Commands.literal(SET_NAME).requires(YSMMessageFormatter.commandPermission(2));
         RequiredArgumentBuilder<CommandSourceStack, EntitySelector> targets = Commands.argument(TARGETS_NAME, EntityArgument.players());
-        RequiredArgumentBuilder<CommandSourceStack, String> modelId = Commands.argument(MODEL_ID_NAME, StringArgument.string());
-        RequiredArgumentBuilder<CommandSourceStack, String> textureId = Commands.argument(TEXTURE_ID_NAME, StringArgument.string());
+        RequiredArgumentBuilder<CommandSourceStack, String> modelId = Commands.argument(MODEL_ID_NAME, StringArgument.string()).suggests(CommandRegistry.MODEL_IDS);
+        RequiredArgumentBuilder<CommandSourceStack, String> textureId = Commands.argument(TEXTURE_ID_NAME, StringArgument.string()).suggests(CommandRegistry.TEXTURE_IDS);
         RequiredArgumentBuilder<CommandSourceStack, Boolean> ignoreAuth = Commands.argument(IGNORE_AUTH_NAME, BooleanArgument.bool());
         model.then(set.then(targets.then(modelId.then(textureId.executes(commandContext -> setModel(commandContext, false))))));
         model.then(set.then(targets.then(modelId.then(textureId.then(ignoreAuth.executes(ModelCommand::setModelIgnoreAuth))))));

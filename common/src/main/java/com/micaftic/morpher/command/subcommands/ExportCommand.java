@@ -23,7 +23,7 @@ public class ExportCommand {
 
     public static LiteralArgumentBuilder<CommandSourceStack> register() {
         LiteralArgumentBuilder<CommandSourceStack> export = Commands.literal(EXPORT_NAME).requires(YSMMessageFormatter.commandPermission(2));
-        RequiredArgumentBuilder<CommandSourceStack, String> modelId = Commands.argument(MODEL_ID_NAME, StringArgument.string());
+        RequiredArgumentBuilder<CommandSourceStack, String> modelId = Commands.argument(MODEL_ID_NAME, StringArgument.string()).suggests(CommandRegistry.MODEL_IDS);
         RequiredArgumentBuilder<CommandSourceStack, String> extra = Commands.argument(EXTRA_NAME, StringArgument.greedyString());
         export.then(modelId.executes(ExportCommand::executeExport));
         export.then(modelId.then(extra.executes(ExportCommand::executeExportWithExtra)));

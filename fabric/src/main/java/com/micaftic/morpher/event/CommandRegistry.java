@@ -17,6 +17,7 @@ import com.micaftic.morpher.core.architectury.event.events.common.CommandRegistr
 import it.unimi.dsi.fastutil.objects.Object2ReferenceMap;
 import net.minecraft.commands.CommandSourceStack;
 import com.micaftic.morpher.core.api.command.CommandSuggestions;
+import com.micaftic.morpher.core.api.command.YsmSuggestions;
 
 import net.minecraft.resources.Identifier;
 import com.micaftic.morpher.core.api.PlatformAPI;
@@ -30,7 +31,7 @@ public final class CommandRegistry {
     private CommandRegistry() {
     }
 
-    public static final SuggestionProvider<CommandSourceStack> MODEL_IDS = (commandContext, suggestionsBuilder) -> {
+    public static final SuggestionProvider<CommandSourceStack> MODEL_IDS = YsmSuggestions.serverOnly((commandContext, suggestionsBuilder) -> {
         if (commandContext.getSource() != null) {
             if (PlatformAPI.isServer()) {
                 return CommandSuggestions.suggest(ServerModelManager.getServerModelInfo().keySet().stream().map(CommandRegistry::escapeIfRequired).toList(), suggestionsBuilder);
@@ -38,9 +39,9 @@ public final class CommandRegistry {
         return CommandSuggestions.suggest(ClientModelManager.getAvailableModelIds().stream().map(CommandRegistry::escapeIfRequired).toList(), suggestionsBuilder);
         }
         return Suggestions.empty();
-    };
+    });
 
-    public static final SuggestionProvider<CommandSourceStack> ANIMATION_NAMES = (commandContext, suggestionsBuilder) -> {
+    public static final SuggestionProvider<CommandSourceStack> ANIMATION_NAMES = YsmSuggestions.serverOnly((commandContext, suggestionsBuilder) -> {
         if (commandContext.getSource() != null) {
             if (PlatformAPI.isServer()) {
                 return Suggestions.empty();
@@ -52,9 +53,9 @@ public final class CommandRegistry {
             return CommandSuggestions.suggest(set, suggestionsBuilder);
         }
         return Suggestions.empty();
-    };
+    });
 
-    public static final SuggestionProvider<CommandSourceStack> TEXTURE_IDS = (commandContext, suggestionsBuilder) -> {
+    public static final SuggestionProvider<CommandSourceStack> TEXTURE_IDS = YsmSuggestions.serverOnly((commandContext, suggestionsBuilder) -> {
         if (commandContext.getSource() != null) {
             String str = commandContext.getArgument("model_id", String.class);
             if (PlatformAPI.isServer()) {
@@ -70,7 +71,7 @@ public final class CommandRegistry {
             }
         }
         return Suggestions.empty();
-    };
+    });
 
     public static void register() {
         ClientCommandRegistrationEvent.EVENT.register((dispatcher, context) -> {
