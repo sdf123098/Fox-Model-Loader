@@ -193,8 +193,8 @@ public class CustomRouletteEditorScreen extends FoxPanelScreen {
         renderColumnHead(g, rightX, Component.translatable("gui.foxmodelloader.roulette.editor.custom_layout"),
                 Component.translatable("gui.foxmodelloader.roulette.editor.column_group_animation"));
 
-        FoxDraw.fill(g, leftX, fieldY, columnW, FIELD_H, FoxPalette.SURFACE_2);
-        FoxDraw.outline(g, leftX, fieldY, columnW, FIELD_H, FoxPalette.OUTLINE);
+        FoxDraw.surface(g, leftX, fieldY, columnW, FIELD_H, FoxDraw.RADIUS_CONTROL,
+                FoxPalette.SURFACE_2, FoxPalette.OUTLINE);
         FoxDraw.icon(g, FoxIcon.SEARCH, leftX + 8, fieldY + 6, 10, FoxPalette.TEXT_FAINT);
 
         boolean hover = inside(mouseX, mouseY, rightX, fieldY, columnW, FIELD_H);
@@ -319,10 +319,12 @@ public class CustomRouletteEditorScreen extends FoxPanelScreen {
 
     private void drawRow(GuiGraphicsExtractor g, int x, int y, boolean hover, boolean selected) {
         if (selected) {
-            FoxDraw.fill(g, x, y, columnW, ROW_H, FoxPalette.ACCENT_WASH);
-            FoxDraw.fill(g, x, y, 2, ROW_H, FoxPalette.ACCENT);
+            FoxDraw.roundFill(g, x, y, columnW, ROW_H, FoxDraw.RADIUS_CARD,
+                    FoxPalette.ACCENT_WASH);
+            FoxDraw.roundFill(g, x, y + 2, 2, ROW_H - 4, 1, FoxPalette.ACCENT);
         } else if (hover) {
-            FoxDraw.fill(g, x, y, columnW, ROW_H, FoxPalette.SURFACE_3);
+            FoxDraw.roundFill(g, x, y, columnW, ROW_H, FoxDraw.RADIUS_CARD,
+                    FoxPalette.SURFACE_3);
         }
         FoxDraw.hline(g, x, y + ROW_H - 1, columnW, FoxPalette.DIVIDER);
     }

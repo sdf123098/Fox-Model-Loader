@@ -1,5 +1,6 @@
 package com.micaftic.morpher.core.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.micaftic.morpher.config.GeneralConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -507,7 +508,7 @@ public abstract class OptionScreen extends Screen {
             for (OptionRow<?> row : activeRows) {
                 if (row.mouseClicked(new MouseButtonEvent(event.x(), adjY, event.buttonInfo()), flag)) {
                     setFocused(row);
-                    if (event.button() == 0) setDragging(true);
+                    if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) setDragging(true);
                     return true;
                 }
             }

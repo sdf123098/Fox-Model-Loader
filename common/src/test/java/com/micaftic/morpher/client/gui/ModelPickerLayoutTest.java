@@ -110,16 +110,15 @@ class ModelPickerLayoutTest {
     }
 
     @Test
-    void blockIsCenteredWithAtLeastTheMargin() {
+    void blockHugsTheTopLeftCorner() {
         int w = 400;
         int h = 300;
         ModelPickerLayout.Cards m = ModelPickerLayout.cards(w, h);
-        assertTrue(m.originX(w) >= ModelPickerLayout.CARD_MARGIN);
-        assertTrue(m.originY(h) >= ModelPickerLayout.CARD_MARGIN);
-        // 居中后左右留白差不超过 1 像素（整数除法）。
-        int left = m.originX(w);
-        int right = w - (left + m.blockW());
-        assertTrue(Math.abs(left - right) <= 1, "block should be centred");
+        // 卡片块贴着列表区左上角（2026-11-30 反馈：居中会让第一张卡浮在中间）。
+        assertEquals(0, m.originX(w), "cards must start at the list origin");
+        assertEquals(0, m.originY(h), "cards must start at the list origin");
+        assertTrue(m.blockW() <= w, "block width must fit: " + m.blockW() + " <= " + w);
+        assertTrue(m.blockH() <= h, "block height must fit: " + m.blockH() + " <= " + h);
     }
 
     @Test

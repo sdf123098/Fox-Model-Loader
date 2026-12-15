@@ -1,5 +1,6 @@
 package com.micaftic.morpher.client.gui.design;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -57,7 +58,7 @@ public abstract class FoxBaseScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean flag) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double mouseX = event.x();
             double mouseY = event.y();
             for (int i = hits.size() - 1; i >= 0; i--) {

@@ -1,5 +1,6 @@
 package com.micaftic.morpher.client.renderer;
 
+import com.micaftic.morpher.YesSteveModel;
 import com.micaftic.morpher.capability.PlayerCapability;
 import com.micaftic.morpher.client.ClientModelManager;
 import com.micaftic.morpher.client.entity.PlayerGeoEntity;
@@ -52,7 +53,22 @@ public class HandItemRenderer {
         this.geoModel.tickModel();
         ModelPreviewRenderer.setFirstPersonMode(true);
         try {
-            if (this.geoModel.processAnimationImpl(partialTick, true) == null || (model = this.geoModel.getCurrentModel()) == null) {
+            boolean ready = this.geoModel.isModelReady();
+            var animEvent = this.geoModel.processAnimationImpl(partialTick, true);
+            if (animEvent == null || (model = this.geoModel.getCurrentModel()) == null) {
+                // 第一人称用的临时 PlayerGeoEntity 可能还没建出 renderShape（模型刚应用/刚同步完、
+                // 装配还没常驻），此时动画求值拿不到结果。别直接回退原版手：先用 arm 模型的绑定姿态
+                // 静态画一条手臂顶上，观感比"突然变回史蒂夫"好，也避免玩家以为模型没生效。
+                if (!ready && renderStaticArm(modelAssembly, capability, arm, poseStack, collector, packedLight)) {
+                    YesSteveModel.LOGGER.info(
+                            "[SM][FP-HAND] animated hand not ready (model={}), rendered static arm",
+                            this.geoModel.getModelId());
+                    return true;
+                }
+                YesSteveModel.LOGGER.warn(
+                        "[SM][FP-HAND] fallback to vanilla hand: model={} ready={} event={} currentModel={}",
+                        this.geoModel.getModelId(), ready, animEvent != null,
+                        this.geoModel.getCurrentModel() != null);
                 return false;
             }
         } finally {
@@ -61,6 +77,8 @@ public class HandItemRenderer {
         ClientModelManager.markModelUsed(this.geoModel.getModelId());
         SpecialPlayerRenderEvent event = new SpecialPlayerRenderEvent(localPlayer, capability, capability.getModelId());
         if (SpecialPlayerRenderEvent.post(event).isFalse()) {
+            YesSteveModel.LOGGER.warn("[SM][FP-HAND] cancelled by SpecialPlayerRenderEvent: model={}",
+                    this.geoModel.getModelId());
             return false;
         }
         Identifier Identifier = event.getTextureLocation() == null ? capability.getTextureLocation() : event.getTextureLocation();
@@ -90,6 +108,45 @@ public class HandItemRenderer {
         });
         poseStack.popPose();
         return true;
+    }
+
+    /**
+     * 第一人称手臂的静态兜底：用 arm 模型自身烘好的绑定姿态直接画一条手臂。
+     *
+     * <p>不依赖 {@code renderShape}/{@code processAnimationImpl}（它们在模型刚应用、装配未常驻时是空的），
+     * 所以只要模型包里有自定义手臂就会画出模型自己的手，而不是退回原版史蒂夫。</p>
+     */
+    private boolean renderStaticArm(ModelAssembly assembly, PlayerCapability capability, HumanoidArm arm,
+                                    PoseStack poseStack, SubmitNodeCollector collector, int packedLight) {
+        if (assembly == null || assembly.getAnimationBundle() == null) {
+            return false;
+        }
+        var armModel = assembly.getAnimationBundle().getArmModel();
+        if (armModel == null) {
+            return false;
+        }
+        if (arm == HumanoidArm.LEFT ? !armModel.hasCustomLeftHand : !armModel.hasCustomRightHand) {
+            return false;
+        }
+        Identifier texture = capability.getTextureLocation();
+        if (texture == null) {
+            return false;
+        }
+        int textureIndex = capability.getTextureIndex();
+        int renderPartMask = arm == HumanoidArm.LEFT ? LayerTypeConstants.TYPE_LEFT : LayerTypeConstants.TYPE_RIGHT;
+        RenderType renderType = RenderTypes.entityTranslucent(texture);
+        poseStack.pushPose();
+        try {
+            poseStack.translate(arm == HumanoidArm.LEFT ? 0.25d : -0.25d, 1.8d, 0.0d);
+            poseStack.scale(-1.0f, -1.0f, 1.0f);
+            collector.submitCustomGeometry(poseStack, renderType, (pose, buffer) ->
+                    ModelRendererBridge.renderMesh(buffer, pose, armModel, armModel.getBoneTransformData(), null,
+                            textureIndex, renderPartMask, packedLight, OverlayTexture.NO_OVERLAY,
+                            1.0f, 1.0f, 1.0f, 1.0f, texture, false));
+            return true;
+        } finally {
+            poseStack.popPose();
+        }
     }
 
     private boolean renderGltfHand(LocalPlayer localPlayer, ModelAssembly assembly, HumanoidArm arm,

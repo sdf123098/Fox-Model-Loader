@@ -1,5 +1,6 @@
 package com.micaftic.morpher.core.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.common.collect.Lists;
 import com.micaftic.morpher.capability.PlayerCapability;
 import com.micaftic.morpher.client.animation.custom.CustomRouletteLayout;
@@ -565,7 +566,8 @@ public class UnifiedRouletteScreen extends FoxPanelScreen {
         FoxDraw.roundFill(g, bx, by, size, size, 4,
                 enabled ? (hover ? PAGE_FILL_HOVER : PAGE_FILL) : PAGE_FILL_DISABLED);
         if (hover) {
-            FoxDraw.outline(g, bx, by, size, size, FoxPalette.ACCENT_LINE);
+            FoxDraw.roundOutline(g, bx, by, size, size, FoxDraw.RADIUS_CONTROL,
+                    FoxPalette.ACCENT_LINE);
         }
         FoxDraw.iconCentered(g, icon, bx, by, size, size, 10,
                 enabled ? (hover ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT) : FoxPalette.TEXT_FAINT);
@@ -623,7 +625,7 @@ public class UnifiedRouletteScreen extends FoxPanelScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean flag) {
-        if (event.button() == 0 && clickWheel(logicalMouseX(event.x()), logicalMouseY(event.y()))) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && clickWheel(logicalMouseX(event.x()), logicalMouseY(event.y()))) {
             return true;
         }
         return super.mouseClicked(event, flag);
@@ -932,10 +934,13 @@ public class UnifiedRouletteScreen extends FoxPanelScreen {
                                Runnable onClick, int mouseX, int mouseY) {
             labelBlock(g, y, label, description);
             boolean hover = inside(mouseX, mouseY, bodyLeft(), y - 6, bodyRight() - bodyLeft(), 30);
-            int textW = this.font.width(action);
-            FoxDraw.text(g, this.font, action, bodyRight() - textW - 10, y,
+            // 动作文案自带 "›"（语言文件里是「编辑 ›」「打开 ›」），行尾再画一个就成了双箭头；
+            // 而且图标原来只离右边 8px，和文案的箭头叠在一起。统一去尾箭头 + 往里收。
+            String actionLabel = action.getString().replaceAll("\\s*[›>»]+\\s*$", "");
+            int textW = this.font.width(actionLabel);
+            FoxDraw.text(g, this.font, Component.literal(actionLabel), bodyRight() - textW - 16, y,
                     hover ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT);
-            FoxDraw.icon(g, FoxIcon.CHEVRON_RIGHT, bodyRight() - 8, y, 8,
+            FoxDraw.icon(g, FoxIcon.CHEVRON_RIGHT, bodyRight() - 12, y, 8,
                     hover ? FoxPalette.ACCENT : FoxPalette.TEXT_FAINT);
             hit(bodyLeft(), y - 6, bodyRight() - bodyLeft(), 30, null, onClick);
         }

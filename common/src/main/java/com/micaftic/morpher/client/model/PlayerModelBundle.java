@@ -11,6 +11,7 @@ import com.micaftic.morpher.client.entity.CustomPlayerEntity;
 import com.micaftic.morpher.client.entity.PlayerGeoEntity;
 import com.micaftic.morpher.geckolib3.core.builder.Animation;
 import com.micaftic.morpher.geckolib3.core.keyframe.BoneAnimation;
+import com.micaftic.morpher.geckolib3.core.keyframe.bone.BoneKeyFrame;
 import com.micaftic.morpher.geckolib3.geo.render.built.GeoBone;
 import com.micaftic.morpher.util.data.OrderedStringMap;
 import it.unimi.dsi.fastutil.objects.Object2ReferenceMap;
@@ -19,6 +20,9 @@ import net.minecraft.client.renderer.texture.AbstractTexture;
 import java.util.function.Consumer;
 
 public class PlayerModelBundle {
+
+    /** 动画接管整机俯仰的判定阈值：根骨骼俯仰需接近原版平飞姿态（≈90°）。 */
+    private static final float FALL_FLYING_PITCH_THRESHOLD_DEGREES = 45.0f;
 
     private final GeoModel mainModel;
 
@@ -157,7 +161,15 @@ public class PlayerModelBundle {
         return this.fallFlyingPitchHandledByAnimation;
     }
 
-    private static boolean detectsFallFlyingRootRotation(GeoModel model, Object2ReferenceMap<String, Animation> animations) {
+    /**
+     * 模型自带的 {@code elytra_fly} 是否真的接管了"整机飞行姿态"。
+     *
+     * <p>原实现只要根骨骼上有任意旋转关键帧就返回 true，于是"根骨骼轻微上仰 / 呼吸 / 摆动"的
+     * 模型会被误判成"自己写好了 -90° 平飞姿态"，渲染层不再施放原版俯仰——结果就是直立飞行、
+     * 角度诡异。现在要求根骨骼的旋转关键帧里确实出现接近 ±90° 的俯仰才交出控制权；
+     * 动态 Molang 关键帧无法静态求值时保持历史行为（按接管处理）。</p>
+     */
+    static boolean detectsFallFlyingRootRotation(GeoModel model, Object2ReferenceMap<String, Animation> animations) {
         Animation animation = animations.get("elytra_fly");
         if (animation == null || animation.isEmpty()) {
             return false;
@@ -166,11 +178,35 @@ public class PlayerModelBundle {
             if (boneAnimation.rotationKeyFrames.isEmpty()) {
                 continue;
             }
-            for (GeoBone bone : model.bones) {
-                if (bone.getName().equals(boneAnimation.boneName)
-                        && (bone.parentIdx < 0 || bone.parentName == null || bone.parentName.isEmpty())) {
-                    return true;
-                }
+            if (!isTopLevelBone(model, boneAnimation.boneName)) {
+                continue;
+            }
+            if (reachesFallFlyingPitch(boneAnimation)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isTopLevelBone(GeoModel model, String boneName) {
+        for (GeoBone bone : model.bones) {
+            if (bone.getName().equals(boneName)) {
+                return bone.parentIdx < 0 || bone.parentName == null || bone.parentName.isEmpty();
+            }
+        }
+        return false;
+    }
+
+    private static boolean reachesFallFlyingPitch(BoneAnimation boneAnimation) {
+        for (BoneKeyFrame frame : boneAnimation.rotationKeyFrames) {
+            float pitch;
+            try {
+                pitch = frame.beginPoint.eval(null).x;
+            } catch (RuntimeException dynamicKeyFrame) {
+                return true;
+            }
+            if (Math.abs(pitch) >= FALL_FLYING_PITCH_THRESHOLD_DEGREES) {
+                return true;
             }
         }
         return false;

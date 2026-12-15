@@ -67,9 +67,10 @@ final class ModelScreenSettings {
             boolean hover = mouseX >= slot[0] && mouseX < slot[0] + slot[2]
                     && mouseY >= slot[1] && mouseY < slot[1] + slot[3];
             if (selected) {
-                FoxDraw.fill(g, slot[0], slot[1], 2, slot[3], FoxPalette.ACCENT);
+                FoxDraw.roundFill(g, slot[0], slot[1] + 2, 2, slot[3] - 4, 1, FoxPalette.ACCENT);
             } else if (hover) {
-                FoxDraw.fill(g, slot[0] + 2, slot[1], slot[2] - 2, slot[3], FoxPalette.SURFACE_1);
+                FoxDraw.roundFill(g, slot[0] + 2, slot[1], slot[2] - 2, slot[3],
+                        FoxDraw.RADIUS_CONTROL, FoxPalette.SURFACE_1);
             }
             FoxDraw.text(g, host.font(), Component.translatable(GROUP_KEYS[i]), slot[0] + 10,
                     slot[1] + 7, selected ? FoxPalette.TEXT : hover ? FoxPalette.TEXT_SOFT
@@ -86,19 +87,17 @@ final class ModelScreenSettings {
         int top = shell.settingsBodyTop();
         int bottom = shell.bodyBottom;
         FoxDraw.textScaled(g, host.font(), Component.translatable(GROUP_KEYS[indexOf(state.settingGroup)]),
-                contentX, shell.frameY + 8, 1.5f, FoxPalette.TEXT);
+                contentX + 12, shell.frameY + 8, 1.5f, FoxPalette.TEXT);
 
         int innerTop = top + 10;
-        FoxDraw.fill(g, contentX, innerTop, contentW, bottom - innerTop, FoxPalette.SURFACE_1);
+        // 标题与行文字共用同一条左边界；不再画子导航右侧那条竖分隔线。
+        FoxDraw.surface(g, contentX, innerTop, contentW, bottom - innerTop, FoxDraw.RADIUS_PANEL,
+                FoxPalette.SURFACE_1, FoxPalette.OUTLINE);
         int baseY = innerTop + 10 - state.settingsScroll;
         g.enableScissor(contentX, innerTop, contentX + contentW, bottom);
         Groups.draw(this, g, state.settingGroup, contentX + 12, baseY, contentW - 24, mouseX,
                 mouseY);
         g.disableScissor();
-        if (!shell.compactSubNav) {
-            FoxDraw.vline(g, shell.settingsContentX() - 8, shell.frameY + 32,
-                    shell.frameH - 60, FoxPalette.DIVIDER);
-        }
     }
 
     private static int indexOf(ModelPanelState.SettingGroup group) {
@@ -122,7 +121,8 @@ final class ModelScreenSettings {
 
     private void rowBackground(GuiGraphicsExtractor g, int x, int y, int w, boolean hover) {
         if (hover) {
-            FoxDraw.fill(g, x - 6, y - 4, w + 12, rowH() - 2, FoxPalette.SURFACE_1);
+            FoxDraw.roundFill(g, x - 6, y - 4, w + 12, rowH() - 2, FoxDraw.RADIUS_CARD,
+                    FoxPalette.SURFACE_1);
         }
     }
 
@@ -138,7 +138,7 @@ final class ModelScreenSettings {
             FoxDraw.text(g, host.font(), Component.translatable(descKey), x, y + SUB_ROW_H,
                     FoxPalette.TEXT_SOFT);
         }
-        FoxDraw.toggle(g, x + w - 24, y + 2, value, hover);
+        FoxDraw.toggle(g, x + w - 24, y + 6, value, hover);
         host.registerHit(x, y - 4, w, rowH() - 2, null, toggle);
     }
 
@@ -156,8 +156,8 @@ final class ModelScreenSettings {
         }
         int pillW = shell.controlW();
         int pillX = x + w - pillW;
-        FoxDraw.dropdown(g, host.font(), Component.literal(value), pillX, y - 2, pillW, 18, hover, false);
-        host.registerHit(pillX, y - 2, pillW, 18, null, cycle);
+        FoxDraw.dropdown(g, host.font(), Component.literal(value), pillX, y + 2, pillW, 18, hover, false);
+        host.registerHit(pillX, y + 2, pillW, 18, null, cycle);
     }
 
     void stepperRow(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY, String labelKey,
@@ -177,16 +177,16 @@ final class ModelScreenSettings {
                 && mouseY < y + 16;
         boolean hoverPlus = mouseX >= pillX + pillW - 18 && mouseX < pillX + pillW && mouseY >= y - 2
                 && mouseY < y + 16;
-        FoxDraw.fill(g, pillX, y - 2, pillW, 18, FoxPalette.SURFACE_3);
-        FoxDraw.outline(g, pillX, y - 2, pillW, 18, FoxPalette.OUTLINE);
-        FoxDraw.icon(g, FoxIcon.CHEVRON_LEFT, pillX + 4, y + 2, 10,
+        FoxDraw.surface(g, pillX, y - 2, pillW, 18, FoxDraw.RADIUS_CONTROL,
+        FoxPalette.SURFACE_3, FoxPalette.OUTLINE);
+        FoxDraw.icon(g, FoxIcon.CHEVRON_LEFT, pillX + 4, y + 6, 10,
                 hoverMinus ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT);
-        FoxDraw.icon(g, FoxIcon.CHEVRON_RIGHT, pillX + pillW - 14, y + 2, 10,
+        FoxDraw.icon(g, FoxIcon.CHEVRON_RIGHT, pillX + pillW - 14, y + 6, 10,
                 hoverPlus ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT);
-        FoxDraw.textCentered(g, host.font(), Component.literal(value), pillX + pillW / 2, y + 2,
+        FoxDraw.textCentered(g, host.font(), Component.literal(value), pillX + pillW / 2, y + 6,
                 FoxPalette.TEXT);
-        host.registerHit(pillX, y - 2, 18, 18, null, decrement);
-        host.registerHit(pillX + pillW - 18, y - 2, 18, 18, null, increment);
+        host.registerHit(pillX, y + 2, 18, 18, null, decrement);
+        host.registerHit(pillX + pillW - 18, y + 2, 18, 18, null, increment);
     }
 
     void sliderRow(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY, String labelKey,
@@ -204,10 +204,10 @@ final class ModelScreenSettings {
         int sliderX = x + w - sliderW;
         boolean hover = mouseX >= sliderX && mouseX < sliderX + sliderW && mouseY >= y - 2
                 && mouseY < y + 16;
-        FoxDraw.slider(g, sliderX, y, sliderW - 34, value, hover);
-        FoxDraw.textRight(g, host.font(), Component.literal(valueText), x + w, y + 2,
+        FoxDraw.slider(g, sliderX, y + 4, sliderW - 34, value, hover);
+        FoxDraw.textRight(g, host.font(), Component.literal(valueText), x + w - 2, y + 6,
                 FoxPalette.TEXT_SOFT);
-        host.registerHit(sliderX, y - 3, sliderW - 30, 16, null,
+        host.registerHit(sliderX, y + 1, sliderW - 30, 16, null,
                 () -> set.accept(Math.round((float) (mouseX - sliderX) / Math.max(1, sliderW - 34)
                         * 100.0f)));
     }
@@ -224,12 +224,17 @@ final class ModelScreenSettings {
             FoxDraw.text(g, host.font(), Component.translatable(descKey), x, y + SUB_ROW_H,
                     FoxPalette.TEXT_SOFT);
         }
-        int textW = host.font().width(actionText);
-        FoxDraw.text(g, host.font(), Component.literal(actionText), x + w - textW, y + 1,
+        // 动作文案本身常常已经带了 "›"（语言文件里就是「打开 ›」「重置 ›」），
+        // 行尾还会再画一个箭头 → 出现「打开 › ›」。这里统一去掉文案尾部箭头，只留图标那一个，
+        // 并把箭头收进行宽内，避免贴着面板右边缘。
+        String actionLabel = actionText.replaceAll("\\s*[›>›»]+\\s*$", "");
+        int textW = host.font().width(actionLabel);
+        int iconX = x + w - 9;
+        FoxDraw.text(g, host.font(), Component.literal(actionLabel), iconX - 4 - textW, y + 5,
                 hover ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT);
-        FoxDraw.icon(g, FoxIcon.CHEVRON_RIGHT, x + w + 3, y + 2, 9,
+        FoxDraw.icon(g, FoxIcon.CHEVRON_RIGHT, iconX, y + 6, 9,
                 hover ? FoxPalette.ACCENT : FoxPalette.TEXT_FAINT);
-        host.registerHit(x, y - 4, w + 14, rowH() - 2, null, action);
+        host.registerHit(x, y - 4, w, rowH() - 2, null, action);
     }
 
     void sectionRow(GuiGraphicsExtractor g, int x, int y, int w, String labelKey) {
@@ -259,10 +264,10 @@ final class ModelScreenSettings {
                 && mouseY < y + 16;
         boolean hoverRight = mouseX >= segX + segW / 2 && mouseX < segX + segW && mouseY >= y - 2
                 && mouseY < y + 16;
-        FoxDraw.segmented(g, host.font(), left, right, segX, y - 2, segW, 18, leftSelected, hoverLeft,
+        FoxDraw.segmented(g, host.font(), left, right, segX, y + 2, segW, 18, leftSelected, hoverLeft,
                 hoverRight);
-        host.registerHit(segX, y - 2, segW / 2, 18, null, selectLeft);
-        host.registerHit(segX + segW / 2, y - 2, segW - segW / 2, 18, null, selectRight);
+        host.registerHit(segX, y + 2, segW / 2, 18, null, selectLeft);
+        host.registerHit(segX + segW / 2, y + 2, segW - segW / 2, 18, null, selectRight);
     }
 
     private boolean inRow(int x, int y, int w, int mouseX, int mouseY) {
@@ -346,6 +351,10 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.picker_style",
                     "gui.foxmodelloader.model_panel.setting.picker_style.desc",
                     view.host.pickerStyleLabel(), view.host::cyclePickerStyle);
+            view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
+                    "gui.foxmodelloader.model_panel.setting.native_card",
+                    "gui.foxmodelloader.model_panel.setting.native_card.desc",
+                    view.host.nativeCardEnabled(), view.host::toggleNativeCard);
             view.actionRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.reset_appearance",
                     "gui.foxmodelloader.model_panel.setting.reset_appearance.desc",
@@ -378,18 +387,7 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.classic_hud_layout.desc",
                     Component.translatable("gui.foxmodelloader.model_panel.setting.edit")
                             .getString(),
-                    () -> view.host.openHudLayout(false));
-            view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
-                    "gui.foxmodelloader.model_panel.setting.modern_hud_rendering",
-                    "gui.foxmodelloader.model_panel.setting.modern_hud_rendering.desc",
-                    safeBool(ExtraPlayerRenderConfig.ENABLE_MODERN_HUD_RENDER),
-                    () -> toggle(ExtraPlayerRenderConfig.ENABLE_MODERN_HUD_RENDER));
-            view.actionRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
-                    "gui.foxmodelloader.model_panel.setting.modern_hud_layout",
-                    "gui.foxmodelloader.model_panel.setting.modern_hud_layout.desc",
-                    Component.translatable("gui.foxmodelloader.model_panel.setting.edit")
-                            .getString(),
-                    () -> view.host.openHudLayout(true));
+                    () -> view.host.openHudLayout());
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.disable_projectile_model",
                     "gui.foxmodelloader.model_panel.setting.disable_projectile_model.desc",

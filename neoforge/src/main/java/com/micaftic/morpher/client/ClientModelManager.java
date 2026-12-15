@@ -590,6 +590,24 @@ public class ClientModelManager {
         return modelId != null && localOnlyModelIds.contains(LocalModelCatalog.canonicalKey(modelId));
     }
 
+    /**
+     * 该 model key 是否由本地提供（内置 / 自定义 / 授权目录扫描到，或 lazy 源不是服务端下发）。
+     *
+     * <p>同步收尾时用于把"服务端清单里没有的本地模型"排除在过期清理之外——否则每进入一个
+     * 服务器/世界，本地安装的模型都会被当成过期服务端模型从装配表里删掉，模型列表随之变少。</p>
+     */
+    public static boolean isLocallyProvidedModel(String modelId) {
+        String modelKey = LocalModelCatalog.canonicalKey(modelId);
+        if (modelKey == null) {
+            return false;
+        }
+        if (localOnlyModelIds.contains(modelKey) || localModelSourcePaths.containsKey(modelKey)) {
+            return true;
+        }
+        LocalModelCatalog.Entry source = lazyModelSources.get(modelKey);
+        return source != null && !source.remote;
+    }
+
     public static Optional<Path> getLocalModelSourcePath(String modelId) {
         if (modelId == null || modelId.isBlank()) {
             return Optional.empty();
@@ -1431,9 +1449,16 @@ private static RawYsmModel parseBbModelImport(byte[] data, String source) throws
         LocalModelCatalog.Diff diff = LocalModelCatalog.diff(lazyModelSources, catalog);
         Set<String> validIds = new HashSet<>(catalog.keySet());
 
-        lazyModelSources.entrySet().removeIf(entry -> !entry.getValue().remote);
-        lazyModelSources.putAll(diff.catalog());
-        localOnlyModelIds.clear();
+        // 增量替换：只移除本轮确实消失的本地条目。
+        // 原来的 removeIf(!remote) + clear() 会让本地条目/本地 id 集合在扫描期间短暂清空，
+        // GUI 恰好在这时刷新就会"少一批模型"——这也是不同世界/不同时机数量不一致的来源之一。
+        Map<String, LocalModelCatalog.Entry> incoming = diff.catalog();
+        lazyModelSources.entrySet().removeIf(entry -> {
+            LocalModelCatalog.Entry value = entry.getValue();
+            return value != null && !value.remote && !incoming.containsKey(entry.getKey());
+        });
+        lazyModelSources.putAll(incoming);
+        localOnlyModelIds.retainAll(validIds);
         localOnlyModelIds.addAll(validIds);
         return diff;
     }

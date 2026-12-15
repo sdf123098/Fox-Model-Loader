@@ -273,6 +273,11 @@ public final class LegacyModelCacheClient {
                         for (String loadedId : ClientModelManager.modelAssemblyMap.keySet()) {
                             if ("default".equals(loadedId)) continue;
 
+                            // 本地模型（builtin/custom/auth）不在服务端清单里是正常情况，
+                            // 不能当作"过期服务端模型"清理：否则同步一开始模型列表就少一大截，
+                            // 而且少多少取决于所在服务器/世界的清单。
+                            if (ClientModelManager.isLocallyProvidedModel(loadedId)) continue;
+
                             if (!validServerModelIds.contains(loadedId)) {
                                 modelsToRemove.add(loadedId);
                             } else if (modelsToRequest.stream().anyMatch(h -> ClientModelManager.serverModels.containsKey(new UUID(h.hash1, h.hash2)) && ClientModelManager.serverModels.get(new UUID(h.hash1, h.hash2)).modelKey.equals(loadedId))) {
