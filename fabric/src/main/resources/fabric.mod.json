@@ -40,6 +40,9 @@
     "architectury": ">=13.0.8",
     "forgeconfigapiport": ">=21.1.0"
   },
+  "breaks": {
+    "sparkle_morpher": "*"
+  },
   "suggests": {
     "modmenu": "*",
     "touhou_little_maid": "*"
