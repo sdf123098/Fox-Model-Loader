@@ -39,6 +39,9 @@
     "fabric-api": "*",
     "forgeconfigapiport": "*"
   },
+  "breaks": {
+    "sparkle_morpher": "*"
+  },
   "suggests": {
     "touhou_little_maid": "*"
   },
