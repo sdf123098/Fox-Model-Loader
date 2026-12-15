@@ -146,6 +146,17 @@ public final class FoxShell {
         return new int[]{railX + 2, frameY + frameH - slotH - 4, Math.max(1, railW - 4), slotH};
     }
 
+    /**
+     * Brand mark slot at the top of the rail (design board 01 puts the mod icon above the tabs).
+     * Square, centred in the rail, with the same 2px breathing room the tab slots use.
+     */
+    public int[] brandSlot() {
+        int size = Math.max(16, Math.round(26 * scale));
+        int x = railX + Math.max(1, (railW - size) / 2);
+        int y = frameY + Math.max(4, Math.round(6 * scale));
+        return new int[]{x, y, size, size};
+    }
+
     /** Settings sub-navigation row rect (column layout). */
     public int[] subNavSlot(int index) {
         int top = frameY + Math.round((compact ? 34 : 38) * scale)

@@ -12,9 +12,16 @@ import net.minecraft.network.chat.Component;
 public class RootCommand {
 
     private static final String ROOT_NAME = "ysm";
+    /** 复兴版对外的主命令名；和历史名字 ysm 并存，两个都能用。 */
+    private static final String ROOT_ALIAS = "fmlr";
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(ROOT_NAME);
+        registerTree(dispatcher, ROOT_NAME);
+        registerTree(dispatcher, ROOT_ALIAS);
+    }
+
+    private static void registerTree(CommandDispatcher<CommandSourceStack> dispatcher, String rootName) {
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(rootName);
         root.then(ModelCommand.register());
         root.then(AuthCommand.register());
         root.then(ExportCommand.register());
@@ -25,7 +32,12 @@ public class RootCommand {
     }
 
     public static void registerFallbackCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(ROOT_NAME);
+        registerFallbackTree(dispatcher, ROOT_NAME);
+        registerFallbackTree(dispatcher, ROOT_ALIAS);
+    }
+
+    private static void registerFallbackTree(CommandDispatcher<CommandSourceStack> dispatcher, String rootName) {
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(rootName);
         root.then(Commands.argument("any", StringArgumentType.greedyString()).executes(commandContext -> {
             if (commandContext.getSource().isPlayer()) {
                 commandContext.getSource().sendSystemMessage(YesSteveModel.getUnavailableComponent());

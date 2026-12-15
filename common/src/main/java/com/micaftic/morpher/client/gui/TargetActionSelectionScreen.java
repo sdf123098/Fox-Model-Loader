@@ -192,8 +192,8 @@ public final class TargetActionSelectionScreen extends FoxPanelScreen {
     }
 
     private void drawSearchField(GuiGraphicsExtractor graphics) {
-        FoxDraw.roundFill(graphics, searchX, searchY, searchW, SEARCH_H, 3, FoxPalette.SURFACE_3);
-        FoxDraw.outline(graphics, searchX, searchY, searchW, SEARCH_H, FoxPalette.OUTLINE);
+        FoxDraw.surface(graphics, searchX, searchY, searchW, SEARCH_H, FoxDraw.RADIUS_CONTROL,
+                FoxPalette.SURFACE_3, FoxPalette.OUTLINE);
     }
 
     private void drawTable(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -201,7 +201,8 @@ public final class TargetActionSelectionScreen extends FoxPanelScreen {
         int typeCol = tableX + Math.round(tableW * 0.341f);
         int modelCol = tableX + Math.round(tableW * 0.561f);
 
-        FoxDraw.fill(graphics, tableX, headerY, tableW, HEADER_H, FoxPalette.SURFACE_2);
+        FoxDraw.roundFill(graphics, tableX, headerY, tableW, HEADER_H, FoxDraw.RADIUS_CONTROL,
+                FoxPalette.SURFACE_2);
         FoxDraw.text(graphics, this.font,
                 Component.translatable("gui.foxmodelloader.target_select.column.target"), nameCol,
                 headerY + (HEADER_H - 8) / 2, FoxPalette.TEXT_FAINT);
@@ -211,8 +212,6 @@ public final class TargetActionSelectionScreen extends FoxPanelScreen {
         FoxDraw.text(graphics, this.font,
                 Component.translatable("gui.foxmodelloader.target_select.column.model"), modelCol,
                 headerY + (HEADER_H - 8) / 2, FoxPalette.TEXT_FAINT);
-        FoxDraw.hline(graphics, tableX, headerY + HEADER_H - 1, tableW, FoxPalette.DIVIDER);
-
         if (visible.isEmpty()) {
             FoxDraw.textCentered(graphics, this.font,
                     Component.translatable("gui.foxmodelloader.target_select.empty"),
@@ -230,9 +229,11 @@ public final class TargetActionSelectionScreen extends FoxPanelScreen {
             int background = isSelected ? FoxPalette.ACCENT_WASH
                     : hover ? FoxPalette.SURFACE_3
                     : (i % 2 == 0 ? FoxPalette.SURFACE_2 : 0x00000000);
-            FoxDraw.fill(graphics, tableX, rowY, tableW, ROW_H - 1, background);
+            FoxDraw.roundFill(graphics, tableX, rowY, tableW, ROW_H - 1, FoxDraw.RADIUS_CARD,
+                    background);
             if (isSelected) {
-                FoxDraw.fill(graphics, tableX, rowY, 2, ROW_H - 1, FoxPalette.ACCENT);
+                FoxDraw.roundFill(graphics, tableX, rowY + 2, 2, ROW_H - 5, 1,
+                        FoxPalette.ACCENT);
             }
             FoxDraw.text(graphics, this.font, Component.literal(FoxDraw.ellipsize(this.font,
                             row.name(), Math.max(24, typeCol - nameCol - 16))), nameCol,

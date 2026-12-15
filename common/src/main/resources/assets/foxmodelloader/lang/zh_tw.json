@@ -409,7 +409,6 @@
   "gui.foxmodelloader.model_panel.refresh": "刷新",
   "gui.foxmodelloader.model_panel.reload_models": "重新載入本機模型",
   "gui.foxmodelloader.model_panel.resource_meta": "来源：%s",
-  "gui.foxmodelloader.model_panel.resource_note": "資源站沿用模组現有的来源與下載隊列。",
   "gui.foxmodelloader.model_panel.resources": "資源模型",
   "gui.foxmodelloader.model_panel.root": "根目錄",
   "gui.foxmodelloader.model_panel.root_path": "模型根目錄",
@@ -500,10 +499,6 @@
   "gui.foxmodelloader.model_panel.setting.model_memory_profiler.desc": "模型與貼圖內存检查",
   "gui.foxmodelloader.model_panel.setting.model_settings": "当前模型設置",
   "gui.foxmodelloader.model_panel.setting.model_settings.desc": "服裝、表情、比例與動画強度",
-  "gui.foxmodelloader.model_panel.setting.modern_hud_layout": "現代 HUD 佈局（實驗性）",
-  "gui.foxmodelloader.model_panel.setting.modern_hud_layout.desc": "實驗性的現代 HUD 佈局",
-  "gui.foxmodelloader.model_panel.setting.modern_hud_rendering": "現代 HUD 渲染（實驗性）",
-  "gui.foxmodelloader.model_panel.setting.modern_hud_rendering.desc": "實驗性的現代 HUD 渲染",
   "gui.foxmodelloader.model_panel.setting.native_simd_compatibility_log": "原生 SIMD 相容性日誌",
   "gui.foxmodelloader.model_panel.setting.native_simd_policy": "原生 SIMD 策略",
   "gui.foxmodelloader.model_panel.setting.native_simd_policy.desc": "原生數學加速策略",
@@ -604,7 +599,6 @@
   "gui.foxmodelloader.model_select.tooltip.select_all": "全選目前列表模型",
   "gui.foxmodelloader.model_settings.title": "模型設定",
   "gui.foxmodelloader.model_settings.tooltip": "開啟模型設定",
-  "gui.foxmodelloader.modern_hud_layout.title": "現代 HUD 佈局（實驗性）",
   "gui.foxmodelloader.next_page": "下一頁",
   "gui.foxmodelloader.open_model_folder.open": "打開模型資料夾",
   "gui.foxmodelloader.open_model_folder.tips": "可在開啟的目錄，或者它的子目錄下放置如下三種形式的模型檔案：\n\n§2§n資料夾：§r資料夾內部應含有基岩版模型檔案和材質；\n\n§2§nzip 壓縮包：§r壓縮包內應直接含有基岩版模型檔案和材質；\n\n§2§nysm 檔案：§r該格式為加密檔案，無法編輯修改。",
@@ -1061,5 +1055,7 @@
   "modmenu.nameTranslation.foxmodelloader": "Fox Model Loader: Revival",
   "modmenu.summaryTranslation.foxmodelloader": "玩家外觀與動畫修改",
   "subtitle.foxmodelloader.custom": " 自定義聲音",
-  "top.foxmodelloader.model_info.id": "模型："
+  "top.foxmodelloader.model_info.id": "模型：",
+  "gui.foxmodelloader.hud_layout.hide": "隱藏面板（H）",
+  "gui.foxmodelloader.hud_layout.show": "H 顯示面板"
 }

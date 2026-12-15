@@ -51,8 +51,8 @@ final class ModelScreenResource {
 
         int searchW = Math.min(280, Math.max(120, listW / 2));
         if (host.resourceSearchBox != null) {
-            FoxDraw.fill(g, x, shell.toolbarY, searchW, shell.toolbarH, FoxPalette.SURFACE_2);
-            FoxDraw.outline(g, x, shell.toolbarY, searchW, shell.toolbarH, FoxPalette.OUTLINE);
+            FoxDraw.surface(g, x, shell.toolbarY, searchW, shell.toolbarH, FoxDraw.RADIUS_CONTROL,
+                    FoxPalette.SURFACE_2, FoxPalette.OUTLINE);
             host.resourceSearchBox.setX(x);
             host.resourceSearchBox.setY(shell.toolbarY + 2);
             host.resourceSearchBox.setWidth(searchW);
@@ -72,7 +72,7 @@ final class ModelScreenResource {
                 "gui.foxmodelloader.model_panel.sites", host::openSitesPage);
 
         // list header
-        FoxDraw.fill(g, x, top, listW, 22, FoxPalette.SURFACE_2);
+        FoxDraw.roundFill(g, x, top, listW, 22, FoxDraw.RADIUS_CONTROL, FoxPalette.SURFACE_2);
         FoxDraw.text(g, host.font(), Component.translatable("gui.foxmodelloader.model_panel.resources"),
                 x + 10, top + 7, FoxPalette.TEXT);
         int count = host.filteredResources().size();
@@ -81,7 +81,8 @@ final class ModelScreenResource {
 
         int listTop = top + 26;
         int listH = bottom - listTop;
-        FoxDraw.fill(g, x, listTop, listW, listH, FoxPalette.SURFACE_1);
+        FoxDraw.surface(g, x, listTop, listW, listH, FoxDraw.RADIUS_PANEL, FoxPalette.SURFACE_1,
+                FoxPalette.OUTLINE);
         List<ModelRepoEntry> entries = host.filteredResources();
         int rows = Math.max(1, (listH - 8) / ROW);
         int maxScroll = Math.max(0, entries.size() - rows);
@@ -102,11 +103,11 @@ final class ModelScreenResource {
                 boolean selected = host.controller.isResourceSelected(entry);
                 boolean hover = mouseX >= x + 4 && mouseX < x + 4 + rowW
                         && mouseY >= rowY && mouseY < rowY + ROW - 4;
-                FoxDraw.fill(g, x + 4, rowY, rowW, ROW - 4,
+                FoxDraw.roundFill(g, x + 4, rowY, rowW, ROW - 4, FoxDraw.RADIUS_CARD,
                         selected ? FoxPalette.ACCENT_WASH : hover ? FoxPalette.SURFACE_3
                                 : ((i & 1) == 0 ? FoxPalette.SURFACE_2 : 0x00000000));
                 if (selected) {
-                    FoxDraw.fill(g, x + 4, rowY, 2, ROW - 4, FoxPalette.ACCENT);
+                    FoxDraw.roundFill(g, x + 4, rowY, 2, ROW - 4, 1, FoxPalette.ACCENT);
                 }
                 FoxDraw.text(g, host.font(), Component.literal(
                                 FoxDraw.ellipsize(host.font(), entry.name(), rowW - 60)),
@@ -126,11 +127,11 @@ final class ModelScreenResource {
         }
 
         renderQueue(g, mouseX, mouseY, panelX, listTop, panelW, listH);
-        host.setFooterLeft(Component.translatable("gui.foxmodelloader.model_panel.resource_note"));
     }
 
     private void renderQueue(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, int h) {
-        FoxDraw.fill(g, x, y, w, h, FoxPalette.SURFACE_1);
+        FoxDraw.surface(g, x, y, w, h, FoxDraw.RADIUS_PANEL, FoxPalette.SURFACE_1,
+                FoxPalette.OUTLINE);
         FoxDraw.text(g, host.font(), Component.translatable("gui.foxmodelloader.model_panel.downloads"),
                 x + 10, y + 8, FoxPalette.TEXT);
         DownloadQueue.Snapshot snapshot = DownloadQueue.snapshot();
@@ -152,9 +153,9 @@ final class ModelScreenResource {
             FoxDraw.textRight(g, host.font(),
                     Component.literal(Math.round(Math.max(0.0f, Math.min(1.0f, task.progress()))
                             * 100.0f) + "%"), x + w - 10, rowY + 2, FoxPalette.TEXT_SOFT);
-            FoxDraw.fill(g, x + 10, rowY + 16, w - 20, 3, FoxPalette.SURFACE_4);
-            FoxDraw.fill(g, x + 10, rowY + 16,
-                    Math.round((w - 20) * Math.max(0.0f, Math.min(1.0f, task.progress()))), 3,
+            FoxDraw.roundFill(g, x + 10, rowY + 16, w - 20, 3, 1, FoxPalette.SURFACE_4);
+            FoxDraw.roundFill(g, x + 10, rowY + 16,
+                    Math.round((w - 20) * Math.max(0.0f, Math.min(1.0f, task.progress()))), 3, 1,
                     task.color() == 0 ? FoxPalette.ACCENT : task.color());
             rowY += QUEUE_ROW;
         }
@@ -190,8 +191,8 @@ final class ModelScreenResource {
         int y = shell.bodyTop + 10;
         int w = shell.contentW;
 
-        FoxDraw.fill(g, x, y, w, 26, 0xE61E1E1E);
-        FoxDraw.outline(g, x, y, w, 26, FoxPalette.OUTLINE);
+        FoxDraw.surface(g, x, y, w, 26, FoxDraw.RADIUS_CONTROL,
+                0xE61E1E1E, FoxPalette.OUTLINE);
         if (host.siteEditBox != null) {
             host.siteEditBox.setX(x + 8);
             host.siteEditBox.setY(y + 5);
@@ -215,7 +216,8 @@ final class ModelScreenResource {
 
         int listTop = iconY + 30;
         int listH = shell.bodyBottom - listTop;
-        FoxDraw.fill(g, x, listTop, w, listH, FoxPalette.SURFACE_1);
+        FoxDraw.surface(g, x, listTop, w, listH, FoxDraw.RADIUS_PANEL, FoxPalette.SURFACE_1,
+                FoxPalette.OUTLINE);
         List<String> urls = host.controller.siteUrls();
         int rows = Math.max(1, (listH - 8) / 44);
         int maxScroll = Math.max(0, urls.size() - rows);
@@ -228,11 +230,11 @@ final class ModelScreenResource {
             boolean selected = url.equals(host.controller.selectedSite());
             boolean hover = mouseX >= x + 4 && mouseX < x + w - 4 && mouseY >= rowY
                     && mouseY < rowY + 40;
-            FoxDraw.fill(g, x + 4, rowY, w - 8, 40,
+            FoxDraw.roundFill(g, x + 4, rowY, w - 8, 40, FoxDraw.RADIUS_CARD,
                     selected ? FoxPalette.ACCENT_WASH : hover ? FoxPalette.SURFACE_3
                             : FoxPalette.SURFACE_2);
             if (selected) {
-                FoxDraw.fill(g, x + 4, rowY, 2, 40, FoxPalette.ACCENT);
+                FoxDraw.roundFill(g, x + 4, rowY, 2, 40, 1, FoxPalette.ACCENT);
             }
             FoxDraw.text(g, host.font(), Component.literal(
                             FoxDraw.ellipsize(host.font(), url, w - 24)), x + 12, rowY + 8,
@@ -275,7 +277,8 @@ final class ModelScreenResource {
 
         int tableTop = y + 72;
         int tableH = shell.bodyBottom - tableTop;
-        FoxDraw.fill(g, x, tableTop, w, tableH, FoxPalette.SURFACE_1);
+        FoxDraw.surface(g, x, tableTop, w, tableH, FoxDraw.RADIUS_PANEL, FoxPalette.SURFACE_1,
+                FoxPalette.OUTLINE);
         FoxDraw.text(g, host.font(), Component.translatable("gui.foxmodelloader.model_panel.tasks"),
                 x + 10, tableTop + 8, FoxPalette.TEXT);
         FoxDraw.textRight(g, host.font(),
@@ -287,16 +290,17 @@ final class ModelScreenResource {
             if (rowY + 30 > tableTop + tableH - 8) {
                 break;
             }
-            FoxDraw.fill(g, x + 4, rowY, w - 8, 27, FoxPalette.SURFACE_2);
+            FoxDraw.roundFill(g, x + 4, rowY, w - 8, 27, FoxDraw.RADIUS_CARD,
+                    FoxPalette.SURFACE_2);
             FoxDraw.text(g, host.font(), Component.literal(
                             FoxDraw.ellipsize(host.font(), task.name(), w - 90)), x + 10, rowY + 4,
                     FoxPalette.TEXT);
             FoxDraw.textRight(g, host.font(),
                     Component.literal(Math.round(Math.max(0.0f, Math.min(1.0f, task.progress()))
                             * 100.0f) + "%"), x + w - 10, rowY + 4, FoxPalette.TEXT_SOFT);
-            FoxDraw.fill(g, x + 10, rowY + 18, w - 20, 3, FoxPalette.SURFACE_4);
-            FoxDraw.fill(g, x + 10, rowY + 18,
-                    Math.round((w - 20) * Math.max(0.0f, Math.min(1.0f, task.progress()))), 3,
+            FoxDraw.roundFill(g, x + 10, rowY + 18, w - 20, 3, 1, FoxPalette.SURFACE_4);
+            FoxDraw.roundFill(g, x + 10, rowY + 18,
+                    Math.round((w - 20) * Math.max(0.0f, Math.min(1.0f, task.progress()))), 3, 1,
                     task.color() == 0 ? FoxPalette.ACCENT : task.color());
             rowY += 30;
         }
@@ -310,7 +314,8 @@ final class ModelScreenResource {
 
     private void statCard(GuiGraphicsExtractor g, int x, int y, int w, String labelKey, int value,
                           String descKey, int valueColor) {
-        FoxDraw.fill(g, x, y, w, 62, FoxPalette.SURFACE_2);
+        FoxDraw.surface(g, x, y, w, 62, FoxDraw.RADIUS_PANEL, FoxPalette.SURFACE_2,
+                FoxPalette.OUTLINE);
         FoxDraw.text(g, host.font(), Component.translatable(labelKey), x + 10, y + 8,
                 FoxPalette.TEXT_SOFT);
         FoxDraw.textScaled(g, host.font(), Component.literal(String.valueOf(value)), x + 10, y + 22,
@@ -338,9 +343,8 @@ final class ModelScreenResource {
         int w = Math.max(52, host.font().width(label) + 18);
         boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y
                 && mouseY < y + host.shell().toolbarH;
-        FoxDraw.fill(g, x, y, w, host.shell().toolbarH,
-                mainland ? FoxPalette.ACCENT_WASH : hover ? FoxPalette.HOVER : FoxPalette.SURFACE_3);
-        FoxDraw.outline(g, x, y, w, host.shell().toolbarH,
+        FoxDraw.surface(g, x, y, w, host.shell().toolbarH, FoxDraw.RADIUS_CONTROL,
+                mainland ? FoxPalette.ACCENT_WASH : hover ? FoxPalette.HOVER : FoxPalette.SURFACE_3,
                 mainland ? FoxPalette.ACCENT_LINE : FoxPalette.OUTLINE);
         FoxDraw.textCentered(g, host.font(), label, x + w / 2, y + (host.shell().toolbarH - 8) / 2,
                 mainland ? FoxPalette.ACCENT : FoxPalette.TEXT);

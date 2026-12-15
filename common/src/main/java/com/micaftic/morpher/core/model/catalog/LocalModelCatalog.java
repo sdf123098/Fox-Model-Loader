@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.micaftic.morpher.model.format.ServerModelInfo;
 import com.micaftic.morpher.resource.models.Metadata;
+import com.micaftic.morpher.util.ModelIdUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 
@@ -236,13 +237,24 @@ public final class LocalModelCatalog {
 
     // ===================== id 工具 =====================
 
-    /** 运行时模型 key 归一：trim + 反斜杠转正斜杠 + 折叠重复斜杠 + 小写。 */
+    /**
+     * 运行时模型 key 归一。必须与服务端 / 扫描器用同一套规则
+     * （{@link ModelIdUtil#normalizeImportModelId}：trim + 反斜杠转正斜杠 + 折叠重复斜杠 + 小写
+     * + 非法字符替换为 {@code _} + 折叠 {@code ..} + 去掉首尾斜杠）。
+     *
+     * <p>历史实现只做了 trim / 折叠斜杠 / 小写，于是带空格或括号的模型名（例如
+     * {@code Fox (v2).ysm}）在客户端得到 {@code fox (v2)}、在服务端得到 {@code fox__v2_}：
+     * <ul>
+     *   <li>同一个模型被登记成两个 id → 模型列表重复出现；</li>
+     *   <li>本地 id 永远匹配不上服务端清单 → 同步一开始就被当成"过期服务端模型"清掉。</li>
+     * </ul></p>
+     */
     @Nullable
     public static String canonicalKey(@Nullable String modelId) {
         if (modelId == null) {
             return null;
         }
-        String key = modelId.trim().replace('\\', '/').replaceAll("/+", "/").toLowerCase(Locale.ROOT);
+        String key = ModelIdUtil.normalizeImportModelId(modelId.trim());
         return key.isEmpty() ? null : key;
     }
 

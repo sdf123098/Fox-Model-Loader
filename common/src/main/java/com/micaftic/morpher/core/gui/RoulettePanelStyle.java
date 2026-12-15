@@ -8,7 +8,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class RoulettePanelStyle {
-    public static final Identifier MODEL_PANEL_ICONS = com.micaftic.morpher.core.api.resource.ResourceApi.nativeId(YesSteveModel.MOD_ID, "texture/model_panel_icons.png");
+    /** 新版图标集（与界面同一个 ui_icons.png，48px 单元格，8 列）。 */
+    private static final Identifier UI_ICONS = com.micaftic.morpher.core.api.resource.ResourceApi.nativeId(YesSteveModel.MOD_ID, "texture/ui_icons.png");
+    private static final int ICON_CELL = 48;
+    private static final int ICON_COLUMNS = 8;
+    private static final int ICON_ATLAS_H = 432;
 
     public static final int BG = 0x90171A1D;
     public static final int PANEL = 0x4A34424A;
@@ -25,32 +29,38 @@ public final class RoulettePanelStyle {
     private RoulettePanelStyle() {
     }
 
+    /**
+     * 图标槽位，映射到 {@code ui_icons.png}（lucide 线性图标，48px 单元格，8 列）。
+     *
+     * <p>旧实现指向已删除的 {@code model_panel_icons.png}（32px 像素图标格）；现在统一走新版图集，
+     * {@link #MINUS} 在新图集里没有对应字形，绘制时用一根短横线代替。</p>
+     */
     public enum Glyph {
-        MODEL(0, 0),
-        SETTINGS(32, 0),
-        ROULETTE(80, 0),
-        APPLY(0, 16),
-        RELOAD(48, 16),
-        UP(64, 16),
-        ROOT(80, 16),
-        CLEAR(48, 32),
-        CANCEL(64, 32),
-        CLOSE(80, 32),
-        SAVE(96, 32),
-        DELETE(112, 32),
-        CREATE(0, 48),
-        MOVE(16, 48),
-        PLUS(32, 48),
-        MINUS(48, 48),
-        INFO(96, 48),
-        CHECK(112, 48);
+        MODEL(0, 0),          // BOX
+        SETTINGS(3, 0),       // SETTINGS
+        ROULETTE(4, 3),       // PANELS_TOP_LEFT
+        APPLY(4, 1),          // CHECK
+        RELOAD(3, 2),         // REFRESH_CW
+        UP(1, 1),             // CHEVRONS_UP_DOWN
+        ROOT(5, 2),           // UNDO_2
+        CLEAR(6, 1),          // CIRCLE_X
+        CANCEL(3, 1),         // X
+        CLOSE(3, 1),          // X
+        SAVE(5, 4),           // SAVE
+        DELETE(7, 4),         // TRASH
+        CREATE(0, 5),         // PLUS
+        MOVE(3, 6),           // MOVE
+        PLUS(0, 5),           // PLUS
+        MINUS(-1, -1),        // 无字形：画一根短横线
+        INFO(1, 2),           // CIRCLE_QUESTION_MARK
+        CHECK(4, 1);          // CHECK
 
-        public final int u;
-        public final int v;
+        public final int column;
+        public final int row;
 
-        Glyph(int u, int v) {
-            this.u = u;
-            this.v = v;
+        Glyph(int column, int row) {
+            this.column = column;
+            this.row = row;
         }
     }
 
@@ -93,9 +103,15 @@ public final class RoulettePanelStyle {
     }
 
     public static void drawIcon(GuiGraphicsExtractor g, Glyph glyph, int x, int y) {
-        g.blit(MODEL_PANEL_ICONS, x, y, x + 16, y + 16,
-                glyph.u / 128.0f, (glyph.u + 16) / 128.0f,
-                glyph.v / 64.0f, (glyph.v + 16) / 64.0f);
+        if (glyph.column < 0) {
+            fill(g, x + 4, y + 7, 8, 2, 0xFFFFFFFF);
+            return;
+        }
+        float u0 = glyph.column / (float) ICON_COLUMNS;
+        float u1 = (glyph.column + 1) / (float) ICON_COLUMNS;
+        float v0 = glyph.row * ICON_CELL / (float) ICON_ATLAS_H;
+        float v1 = (glyph.row + 1) * ICON_CELL / (float) ICON_ATLAS_H;
+        g.blit(UI_ICONS, x, y, x + 16, y + 16, u0, u1, v0, v1);
     }
 
     public static void drawCentered(GuiGraphicsExtractor g, Font font, Component text, int centerX, int y, int color) {

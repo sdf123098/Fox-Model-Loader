@@ -56,27 +56,34 @@ public abstract class FoxScreen extends FoxBaseScreen {
                               Component meta) {
         hits.clear();
         FoxDraw.scrim(g, this.width, this.height, FoxPalette.BACKDROP);
-        FoxDraw.fill(g, shell.frameX, shell.frameY, shell.frameW, shell.frameH, FoxPalette.FRAME);
-        FoxDraw.outline(g, shell.frameX, shell.frameY, shell.frameW, shell.frameH, 0x0DFFFFFF);
+        int radius = FoxDraw.radius(shell.scale, FoxDraw.RADIUS_SHELL);
+        FoxDraw.surface(g, shell.frameX, shell.frameY, shell.frameW, shell.frameH, radius,
+                FoxPalette.FRAME, 0x14FFFFFF);
         drawRail(g, mouseX, mouseY);
         drawHeader(g, title, meta);
     }
 
     private void drawRail(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        FoxDraw.vline(g, shell.railX + shell.railW - 1, shell.frameY + 1, shell.frameH - 2,
-                FoxPalette.DIVIDER);
+        // 左上角品牌图标（设计稿 01）：圆角矩形贴片，不再是直角方块。
+        int[] brand = shell.brandSlot();
+        FoxDraw.brandTile(g, brand[0], brand[1], brand[2], brand[3],
+                FoxDraw.radius(shell.scale, FoxDraw.RADIUS_CONTROL),
+                inside(mouseX, mouseY, brand[0], brand[1], brand[2], brand[3]));
         FoxTab active = activeTab();
         FoxTab[] tabs = FoxTab.values();
+        int pillRadius = FoxDraw.radius(shell.scale, FoxDraw.RADIUS_CARD);
         for (int i = 0; i < tabs.length; i++) {
             FoxTab tab = tabs[i];
             int[] slot = shell.navSlot(i);
             boolean selected = tab == active;
             boolean hover = inside(mouseX, mouseY, slot[0], slot[1], slot[2], slot[3]);
             if (selected) {
-                FoxDraw.fill(g, slot[0], slot[1], 2, slot[3], FoxPalette.ACCENT);
-                FoxDraw.fill(g, slot[0] + 2, slot[1], slot[2] - 2, slot[3], FoxPalette.SURFACE_2);
+                FoxDraw.roundFill(g, slot[0], slot[1] + 2, 2, slot[3] - 4, 1, FoxPalette.ACCENT);
+                FoxDraw.roundFill(g, slot[0] + 2, slot[1], slot[2] - 2, slot[3], pillRadius,
+                        FoxPalette.SURFACE_2);
             } else if (hover) {
-                FoxDraw.fill(g, slot[0] + 2, slot[1], slot[2] - 2, slot[3], FoxPalette.SURFACE_1);
+                FoxDraw.roundFill(g, slot[0] + 2, slot[1], slot[2] - 2, slot[3], pillRadius,
+                        FoxPalette.SURFACE_1);
             }
             int iconSize = shell.iconSize();
             FoxDraw.iconCentered(g, tab.icon, slot[0], slot[1], slot[2], slot[3], iconSize,
@@ -86,7 +93,7 @@ public abstract class FoxScreen extends FoxBaseScreen {
         int[] bottom = shell.navBottomSlot();
         boolean bottomHover = inside(mouseX, mouseY, bottom[0], bottom[1], bottom[2], bottom[3]);
         if (bottomHover) {
-            FoxDraw.fill(g, bottom[0] + 2, bottom[1], bottom[2] - 2, bottom[3],
+            FoxDraw.roundFill(g, bottom[0] + 2, bottom[1], bottom[2] - 2, bottom[3], pillRadius,
                     FoxPalette.SURFACE_1);
         }
         FoxDraw.iconCentered(g, FoxIcon.LOG_OUT, bottom[0], bottom[1], bottom[2], bottom[3],
@@ -112,7 +119,7 @@ public abstract class FoxScreen extends FoxBaseScreen {
     }
 
     protected void drawFooter(GuiGraphicsExtractor g) {
-        FoxDraw.hline(g, shell.contentX, shell.footerY - 7, shell.contentW, FoxPalette.DIVIDER);
+        // 设计稿的页脚没有分隔线：靠字重与留白分层即可（辅助线越少越干净）。
         if (footerLeft != null && !footerLeft.getString().isEmpty()) {
             FoxDraw.text(g, this.font, footerLeft, shell.contentX, shell.footerY,
                     FoxPalette.TEXT_SOFT);
