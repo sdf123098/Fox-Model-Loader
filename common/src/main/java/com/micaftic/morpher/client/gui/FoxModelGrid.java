@@ -17,6 +17,7 @@ import com.micaftic.morpher.client.entity.PlayerPreviewEntity;
 import com.micaftic.morpher.client.texture.OuterFileTexture;
 import com.micaftic.morpher.client.ClientModelManager;
 import com.micaftic.morpher.client.gui.metadata.ModelDisplayAssets;
+import com.micaftic.morpher.config.GeneralConfig;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -34,6 +35,31 @@ import net.minecraft.resources.ResourceLocation;
 final class FoxModelGrid {
     /** Pixel size cache for cover art, keyed weakly so released textures drop out. */
     private static final Map<AbstractTexture, int[]> COVER_DIMENSIONS = new WeakHashMap<>();
+
+    /**
+     * 每个模型是否自带卡面素材（{@code gui_background} / {@code gui_foreground}）的记忆表。
+     *
+     * <p>模型装配是懒加载的：面板刚打开、或缓存被清掉时 {@code assemblyOrNull} 会短暂返回 null。
+     * 如果这时按“没有素材”处理，卡片会退回“封面 + 名字条”布局，整卡素材被名字条截断，
+     * 看起来就是卡面没贴着卡片。这里把观察到的结果记住，装配暂时不在也不改变布局。</p>
+     */
+    private static final Map<String, Boolean> CARD_ART = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** 卡片是否自带卡面素材（{@code gui_background} 或 {@code gui_foreground}）。 */
+    private boolean hasOwnCardArt(String modelId) {
+        if (!nativeCardArtEnabled()) {
+            return false;
+        }
+        ModelAssembly assembly = host.assemblyOrNull(modelId);
+        if (assembly != null) {
+            ModelDisplayAssets assets = assembly.getTextureRegistry();
+            boolean has = assets != null
+                    && (assets.getGuiBackground() != null || assets.getGuiForeground() != null);
+            CARD_ART.put(modelId, has);
+            return has;
+        }
+        return CARD_ART.getOrDefault(modelId, false);
+    }
 
     interface Host {
         Font font();
@@ -156,14 +182,18 @@ final class FoxModelGrid {
         boolean selected = !folder && host.isSelected(entry.modelId());
         boolean multi = !folder && !selected && host.isMultiSelected(entry.modelId());
         boolean starred = !folder && host.isStarred(entry.modelId());
-        int nameH = ModelPickerLayout.nameBandH(ch);
+        // 自带卡面素材（gui_background / gui_foreground）的模型：素材本身就是一整张卡，
+        // 再切一条名字条出来会让背景和卡片对不齐，所以名字直接压在素材底部。
+        boolean ownArt = !folder && !entry.locked() && hasOwnCardArt(entry.modelId());
+        int nameH = ownArt ? 0 : ModelPickerLayout.nameBandH(ch);
         int coverH = Math.max(1, ch - nameH);
 
         int base = selected ? FoxPalette.SURFACE_4 : hover ? FoxPalette.SURFACE_3 : FoxPalette.SURFACE_2;
-        FoxDraw.fill(g, cx, cy, cw, ch, base);
+        int radius = FoxDraw.RADIUS_CARD;
+        FoxDraw.roundFill(g, cx, cy, cw, ch, radius, base);
 
         if (folder) {
-            FoxDraw.fill(g, cx + 1, cy + 1, cw - 2, coverH - 1, FoxPalette.SURFACE_3);
+            FoxDraw.roundFill(g, cx + 1, cy + 1, cw - 2, coverH - 1, radius, FoxPalette.SURFACE_3);
             drawFolderCover(g, entry, cx + 4, cy + 4, cw - 8, coverH - 8);
         } else if (entry.locked()) {
             FoxDraw.iconCentered(g, FoxIcon.LOCK, cx, cy, cw, coverH, 18, FoxPalette.TEXT_FAINT);
@@ -171,8 +201,15 @@ final class FoxModelGrid {
             drawModelCover(g, slot, entry.modelId(), cx, cy, cw, ch, coverH);
         }
 
-        FoxDraw.captionBand(g, host.font(), Component.literal(entry.title()), cx, cy + coverH, cw,
-                nameH, selected);
+        if (ownArt) {
+            drawCardLabel(g, entry.title(), cx, cy, cw, ch, selected);
+        } else {
+            FoxDraw.captionBand(g, host.font(), Component.literal(entry.title()), cx, cy + coverH, cw,
+                    nameH, selected);
+        }
+
+        // 卡面素材是直接 blit 进来的矩形，这里把四角按卡片圆角盖回背景色，卡片看起来才是圆角。
+        FoxDraw.roundCornerMask(g, cx, cy, cw, ch, radius, 0xF0171717);
 
         if (!folder) {
             if (multi || (host.isMultiSelectMode() && (selected || multi))) {
@@ -183,12 +220,13 @@ final class FoxModelGrid {
                 FoxDraw.icon(g, FoxIcon.STAR, cx + cw - 15, cy + 4, 11, FoxPalette.ACCENT);
             }
             if (entry.locked()) {
-                FoxDraw.fill(g, cx, cy, cw, ch, 0x9F000000);
+                FoxDraw.roundFill(g, cx, cy, cw, ch, radius, 0x9F000000);
             }
-            FoxDraw.outline(g, cx, cy, cw, ch, selected ? FoxPalette.ACCENT
+            FoxDraw.roundOutline(g, cx, cy, cw, ch, radius, selected ? FoxPalette.ACCENT
                     : hover ? FoxPalette.ACCENT_LINE : FoxPalette.OUTLINE);
         } else {
-            FoxDraw.outline(g, cx, cy, cw, ch, hover ? FoxPalette.ACCENT_LINE : FoxPalette.OUTLINE);
+            FoxDraw.roundOutline(g, cx, cy, cw, ch, radius,
+                    hover ? FoxPalette.ACCENT_LINE : FoxPalette.OUTLINE);
         }
 
         host.registerHit(cx, cy, cw, ch, Component.literal(entry.title()),
@@ -286,11 +324,44 @@ final class FoxModelGrid {
         }
         int texW = dims[0];
         int texH = dims[1];
-        double fit = Math.min((double) w / texW, (double) h / texH);
-        int dw = Math.max(1, (int) Math.floor(texW * fit));
-        int dh = Math.max(1, (int) Math.floor(texH * fit));
-        g.blit(location, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, 0, 0, texW, texH, texW, texH);
+        // 铺满整张卡（object-fit: cover）：保持素材自身比例，超出的那一侧裁掉，
+        // 四边不留底色、也不做非等比拉伸。
+        double artRatio = (double) texW / (double) texH;
+        double cellRatio = (double) w / (double) h;
+        int srcX = 0;
+        int srcY = 0;
+        int srcW = texW;
+        int srcH = texH;
+        if (artRatio > cellRatio) {
+            srcW = Math.max(1, (int) Math.round(texH * cellRatio));
+            srcX = (texW - srcW) / 2;
+        } else if (artRatio < cellRatio) {
+            srcH = Math.max(1, (int) Math.round(texW / cellRatio));
+            srcY = (texH - srcH) / 2;
+        }
+        g.blit(location, x, y, w, h, srcX, srcY, srcW, srcH, texW, texH);
         return true;
+    }
+
+    /** 自带卡面素材时，名字压在卡面底部：底部一条半透明遮罩 + 文字，不占版面。 */
+    private void drawCardLabel(GuiGraphics g, String title, int cx, int cy, int cw, int ch,
+                               boolean selected) {
+        Font font = host.font();
+        int bandH = Math.max(12, Math.min(18, ch / 6));
+        int top = cy + ch - bandH;
+        FoxDraw.fill(g, cx + 1, top, cw - 2, bandH - 1, selected ? 0xB8261012 : 0xB8000000);
+        FoxDraw.text(g, font, Component.literal(FoxDraw.ellipsize(font, title, cw - 10)),
+                cx + 5, top + (bandH - 8) / 2, 0xFFF2F2F2);
+    }
+
+
+    /** 设置里的「显示原生动画卡片」开关；配置未就绪时按开启处理。 */
+    private static boolean nativeCardArtEnabled() {
+        try {
+            return GeneralConfig.SHOW_NATIVE_MODEL_CARD == null || GeneralConfig.SHOW_NATIVE_MODEL_CARD.get();
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     private static int[] coverDimensions(AbstractTexture texture) {
@@ -328,45 +399,43 @@ final class FoxModelGrid {
 
     /** Rows-per-page for the classic list preference. */
     static int listCapacity(int w, int h) {
-        int cols = Math.max(1, w / 240);
-        int rows = Math.max(1, (h - 8) / LIST_ROW);
-        return cols * rows;
+        return Math.max(1, (h - 8) / LIST_ROW);
     }
 
     static final int LIST_ROW = 24;
 
-    /** Classic list view (Model picker style "LIST"). */
+    /** Classic list view (Model picker style "LIST"): 单列通栏、圆角行。 */
     void renderList(GuiGraphics g, int mouseX, int mouseY, int x, int y, int w, int h,
                     List<ModelEntry> entries, int page) {
         if (entries.isEmpty()) {
             drawEmpty(g, x, y, w, h);
             return;
         }
-        int cols = Math.max(1, w / 240);
         int rows = Math.max(1, (h - 8) / LIST_ROW);
-        int capacity = cols * rows;
+        int capacity = rows;
         int start = Math.max(0, page) * capacity;
-        int colW = w / cols;
+        int rowW = Math.max(1, w - 2);
         for (int i = 0; i < capacity && start + i < entries.size(); i++) {
             ModelEntry entry = entries.get(start + i);
-            int cx = x + (i % cols) * colW;
-            int cy = y + 4 + (i / cols) * LIST_ROW;
+            int cx = x;
+            int cy = y + 4 + i * LIST_ROW;
             boolean selected = !entry.folder() && host.isSelected(entry.modelId());
-            boolean hover = mouseX >= cx && mouseX < cx + colW - 4 && mouseY >= cy
+            boolean hover = mouseX >= cx && mouseX < cx + rowW && mouseY >= cy
                     && mouseY < cy + LIST_ROW - 2;
-            FoxDraw.fill(g, cx, cy, colW - 4, LIST_ROW - 2,
-                    selected ? FoxPalette.ACCENT_WASH : hover ? FoxPalette.HOVER
-                            : ((i & 1) == 0 ? FoxPalette.SURFACE_1 : 0x00000000));
+            int fill = selected ? FoxPalette.ACCENT_WASH : hover ? FoxPalette.HOVER
+                    : ((i & 1) == 0 ? 0x14F4F4F4 : 0x08F4F4F4);
+            FoxDraw.surface(g, cx, cy, rowW, LIST_ROW - 3, FoxDraw.RADIUS_CONTROL, fill,
+                    selected ? FoxPalette.ACCENT_LINE : 0);
             if (selected) {
-                FoxDraw.fill(g, cx, cy, 2, LIST_ROW - 2, FoxPalette.ACCENT);
+                FoxDraw.roundFill(g, cx + 1, cy + 3, 2, LIST_ROW - 9, 2, FoxPalette.ACCENT);
             }
             FoxDraw.icon(g, entry.folder() ? FoxIcon.FOLDER
-                    : entry.locked() ? FoxIcon.LOCK : FoxIcon.BOX, cx + 7, cy + 5, 12,
+                    : entry.locked() ? FoxIcon.LOCK : FoxIcon.BOX, cx + 9, cy + 5, 12,
                     selected ? FoxPalette.ACCENT : FoxPalette.TEXT_FAINT);
             FoxDraw.text(g, host.font(), Component.literal(FoxDraw.ellipsize(host.font(),
-                            entry.title(), colW - 54)), cx + 24, cy + 7,
+                            entry.title(), rowW - 40)), cx + 27, cy + 7,
                     selected ? FoxPalette.TEXT : FoxPalette.TEXT_SOFT);
-            host.registerHit(cx, cy, colW - 4, LIST_ROW - 2, Component.literal(entry.title()),
+            host.registerHit(cx, cy, rowW, LIST_ROW - 3, Component.literal(entry.title()),
                     () -> host.clickEntry(entry));
         }
     }

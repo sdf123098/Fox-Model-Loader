@@ -164,6 +164,9 @@ public abstract class CustomPlayerEntity extends LivingAnimatable<Player> implem
 
     public void clearModelSwitch() {
         this.isModelSwitching = false;
+        // 清掉一次性动画时一并解除"隐藏基础姿势"，否则远端模型会停在 isDisabled=true，
+        // 后续任何状态同步都恢复不了正常动画（表现为"别人卡在攻击/受击动作里"）。
+        this.isDisabled = false;
     }
 
     @Override

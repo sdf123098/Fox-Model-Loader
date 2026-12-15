@@ -190,7 +190,10 @@ public final class ClientPacketHandlers {
         if (entity instanceof Player) {
             PlayerCapability.get(entity).ifPresent(cap -> {
                 if ((message.flags & 2048) != 0) {
-                    if (!StringUtils.isEmpty(message.modelSwitchId)) {
+                    // 一次性动画事件只在增量包里生效。full sync 是状态快照，收到它意味着
+                    // "按服务端状态复位"：绝不能把上一次播放过的动画再播一遍，否则重连、
+                    // 换维度、新玩家进入时，所有玩家的模型会同时重放同一段动画。
+                    if (!message.isFullSync() && !StringUtils.isEmpty(message.modelSwitchId)) {
                         cap.requestModelSwitch(message.modelSwitchId);
                     } else {
                         cap.clearModelSwitch();

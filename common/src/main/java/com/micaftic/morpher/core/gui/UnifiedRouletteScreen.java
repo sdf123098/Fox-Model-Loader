@@ -930,10 +930,12 @@ public class UnifiedRouletteScreen extends FoxPanelScreen {
                                Runnable onClick, int mouseX, int mouseY) {
             labelBlock(g, y, label, description);
             boolean hover = inside(mouseX, mouseY, bodyLeft(), y - 6, bodyRight() - bodyLeft(), 30);
-            int textW = this.font.width(action);
-            FoxDraw.text(g, this.font, action, bodyRight() - textW - 10, y,
+            // 同上：文案自带 "›" 时去尾，图标往里收，避免两个箭头叠在面板边上。
+            String actionLabel = action.getString().replaceAll("\\s*[›>»]+\\s*$", "");
+            int textW = this.font.width(actionLabel);
+            FoxDraw.text(g, this.font, Component.literal(actionLabel), bodyRight() - textW - 16, y,
                     hover ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT);
-            FoxDraw.icon(g, FoxIcon.CHEVRON_RIGHT, bodyRight() - 8, y, 8,
+            FoxDraw.icon(g, FoxIcon.CHEVRON_RIGHT, bodyRight() - 12, y, 8,
                     hover ? FoxPalette.ACCENT : FoxPalette.TEXT_FAINT);
             hit(bodyLeft(), y - 6, bodyRight() - bodyLeft(), 30, null, onClick);
         }

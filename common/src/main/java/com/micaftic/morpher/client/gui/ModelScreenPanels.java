@@ -38,8 +38,10 @@ final class ModelScreenPanels {
 
     private void clearContent(GuiGraphics g) {
         FoxShell shell = host.shell();
+        // FRAME 是半透明的（0xB8171717），盖不住下面这一帧还画着的模型网格，
+        // 二级页会出现"浮层文字压着卡片缩略图"的重影。二级页直接用不透明底色铺满。
         FoxDraw.fill(g, shell.contentX - 4, shell.frameY + 1, shell.contentW + 8,
-                shell.frameH - 2, FoxPalette.FRAME);
+                shell.frameH - 2, 0xF2171717);
     }
 
     // ----------------------------------------------------------------- import
@@ -148,7 +150,7 @@ final class ModelScreenPanels {
             FoxDraw.primaryButton(g, host.font(), label, x, y, w, 20, hover);
         } else {
             FoxDraw.ghostButton(g, host.font(), label, x, y, w, 20, hover);
-            FoxDraw.outline(g, x, y, w, 20, FoxPalette.OUTLINE);
+            FoxDraw.roundOutline(g, x, y, w, 20, FoxDraw.RADIUS_CONTROL, FoxPalette.OUTLINE);
         }
         host.registerHit(x, y, w, 20, null, action);
         return x + w;

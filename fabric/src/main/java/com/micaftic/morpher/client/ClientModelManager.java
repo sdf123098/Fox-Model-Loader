@@ -1543,9 +1543,16 @@ public class ClientModelManager {
         LocalModelCatalog.Diff diff = LocalModelCatalog.diff(lazyModelSources, catalog);
         Set<String> validIds = new HashSet<>(catalog.keySet());
 
-        lazyModelSources.entrySet().removeIf(entry -> !entry.getValue().remote);
-        lazyModelSources.putAll(diff.catalog());
-        localOnlyModelIds.clear();
+        // 增量替换：只移除本轮确实消失的本地条目。
+        // 原来的 removeIf(!remote) + clear() 会让本地条目/本地 id 集合在扫描期间短暂清空，
+        // GUI 恰好在这时刷新就会"少一批模型"——这也是不同世界/不同时机数量不一致的来源之一。
+        Map<String, LocalModelCatalog.Entry> incoming = diff.catalog();
+        lazyModelSources.entrySet().removeIf(entry -> {
+            LocalModelCatalog.Entry value = entry.getValue();
+            return value != null && !value.remote && !incoming.containsKey(entry.getKey());
+        });
+        lazyModelSources.putAll(incoming);
+        localOnlyModelIds.retainAll(validIds);
         localOnlyModelIds.addAll(validIds);
         return diff;
     }

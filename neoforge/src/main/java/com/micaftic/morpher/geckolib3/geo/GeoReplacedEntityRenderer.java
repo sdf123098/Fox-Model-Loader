@@ -293,26 +293,13 @@ public abstract class GeoReplacedEntityRenderer<TEntity extends LivingEntity, T 
         } else {
             super.setupRotations(tentity, poseStack, ageInTicks, rotationYaw, partialTicks, 1.0f);
         }
-        if (animationHandlesFallFlyingPitch && !extraPlayer) {
-            applyFallFlyingYawRotation(tentity, poseStack, partialTicks);
-        }
+        // animationHandlesFallFlyingPitch 时整机飞行姿态（俯仰 + 航向）都由模型动画负责；
+        // 渲染层再叠加这里的"速度/视角夹角"航向补偿会形成双旋转，飞起来角度诡异。
         if (t > 0) {
             tentity.deathTime = t;
         }
         if (zIsAutoSpinAttack) {
             tentity.setLivingEntityFlag(4, true);
-        }
-    }
-
-    private static void applyFallFlyingYawRotation(LivingEntity entity, PoseStack poseStack, float partialTicks) {
-        Vec3 view = entity.getViewVector(partialTicks);
-        Vec3 movement = entity.getDeltaMovement();
-        double movementHorizontal = movement.horizontalDistanceSqr();
-        double viewHorizontal = view.horizontalDistanceSqr();
-        if (movementHorizontal > 0.0d && viewHorizontal > 0.0d) {
-            double dot = (movement.x * view.x + movement.z * view.z) / Math.sqrt(movementHorizontal * viewHorizontal);
-            double cross = movement.x * view.z - movement.z * view.x;
-            poseStack.mulPose(Axis.YP.rotation((float) (Math.signum(cross) * Math.acos(Mth.clamp(dot, -1.0d, 1.0d)))));
         }
     }
 

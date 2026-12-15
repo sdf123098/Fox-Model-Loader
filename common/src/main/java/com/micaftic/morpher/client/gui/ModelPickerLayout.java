@@ -114,8 +114,10 @@ final class ModelPickerLayout {
      * 也不至于只摆两张巨大卡），张数相同时取卡更大者，避免把卡压得过小。</p>
      */
     static Cards cards(int listW, int listH) {
-        int usableW = Math.max(1, listW - 2 * CARD_MARGIN);
-        int usableH = Math.max(1, listH - 2 * CARD_MARGIN);
+        // 卡片块贴着列表区左上角排（不再居中、不再预留四周留白）：
+        // 居中会让第一张卡浮在中间，看起来"没有贴着左上角"。
+        int usableW = Math.max(1, listW);
+        int usableH = Math.max(1, listH);
         int bestCols = 0;
         int bestRows = 0;
         int bestW = 0;
@@ -200,14 +202,14 @@ final class ModelPickerLayout {
             return entryCount <= 0 ? 1 : (entryCount + capacity - 1) / capacity;
         }
 
-        /** 整块居中后，相对列表区左上角的 X 偏移（至少留出边距）。 */
+        /** 卡片块贴着列表区左上角（不再居中）。 */
         int originX(int listW) {
-            return Math.max(CARD_MARGIN, (listW - blockW()) / 2);
+            return 0;
         }
 
-        /** 整块居中后，相对列表区左上角的 Y 偏移（至少留出边距）。 */
+        /** 卡片块贴着列表区左上角（不再居中）。 */
         int originY(int listH) {
-            return Math.max(CARD_MARGIN, (listH - blockH()) / 2);
+            return 0;
         }
     }
 }

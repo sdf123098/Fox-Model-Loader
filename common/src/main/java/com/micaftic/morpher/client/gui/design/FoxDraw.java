@@ -28,6 +28,12 @@ public final class FoxDraw {
 
     // ---------------------------------------------------------------- primitives
 
+    /** Corner radius bands, in design pixels (same scale as the 26.x boards). */
+    public static final int RADIUS_SHELL = 10;
+    public static final int RADIUS_PANEL = 7;
+    public static final int RADIUS_CARD = 5;
+    public static final int RADIUS_CONTROL = 4;
+
     public static void fill(GuiGraphics g, int x, int y, int w, int h, int argb) {
         if (w <= 0 || h <= 0) {
             return;
@@ -327,13 +333,92 @@ public final class FoxDraw {
     }
 
     /** Small caption band with the model name (bottom of every card). */
+    /** Rounded rect whose bottom corners only are rounded (cards with a square top edge). */
+    public static void roundFillBottom(GuiGraphics g, int x, int y, int w, int h, int radius, int argb) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        if (r == 0) {
+            fill(g, x, y, w, h, argb);
+            return;
+        }
+        fill(g, x, y, w, h - r, argb);
+        for (int row = 0; row < r; row++) {
+            double dy = r - 0.5 - row;
+            int inset = r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - dy * dy)));
+            fill(g, x + inset, y + h - r + row, w - 2 * inset, 1, argb);
+        }
+    }
+
+    /** 1px rounded border (arc pixels + straight edges), matched to {@link #roundFill}. */
+    public static void roundOutline(GuiGraphics g, int x, int y, int w, int h, int radius, int argb) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        if (r == 0) {
+            outline(g, x, y, w, h, argb);
+            return;
+        }
+        hline(g, x + r, y, w - 2 * r, argb);
+        hline(g, x + r, y + h - 1, w - 2 * r, argb);
+        vline(g, x, y + r, h - 2 * r, argb);
+        vline(g, x + w - 1, y + r, h - 2 * r, argb);
+        for (int row = 0; row < r; row++) {
+            double dy = r - 0.5 - row;
+            int inset = r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - dy * dy)));
+            fill(g, x + inset, y + row, 1, 1, argb);
+            fill(g, x + w - 1 - inset, y + row, 1, 1, argb);
+            fill(g, x + inset, y + h - 1 - row, 1, 1, argb);
+            fill(g, x + w - 1 - inset, y + h - 1 - row, 1, 1, argb);
+        }
+    }
+
+    /** Rounded surface: fill plus hairline border, the default container in the Fox boards. */
+    public static void surface(GuiGraphics g, int x, int y, int w, int h, int radius, int fill,
+                               int border) {
+        roundFill(g, x, y, w, h, radius, fill);
+        if ((border >>> 24) != 0) {
+            roundOutline(g, x, y, w, h, radius, border);
+        }
+    }
+
+    /** Paints the pixels outside a rounded corner with {@code mask} (no stencil clip in the GUI). */
+    public static void roundCornerMask(GuiGraphics g, int x, int y, int w, int h, int radius, int mask) {
+        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        if (r == 0 || (mask >>> 24) == 0) {
+            return;
+        }
+        for (int row = 0; row < r; row++) {
+            double dy = r - 0.5 - row;
+            int inset = r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - dy * dy)));
+            if (inset <= 0) {
+                continue;
+            }
+            fill(g, x, y + row, inset, 1, mask);
+            fill(g, x + w - inset, y + row, inset, 1, mask);
+            fill(g, x, y + h - 1 - row, inset, 1, mask);
+            fill(g, x + w - inset, y + h - 1 - row, inset, 1, mask);
+        }
+    }
+
+    /** Name label painted on top of a card that ships its own artwork (no opaque band). */
+    public static void overlayLabel(GuiGraphics g, Font font, Component label, int x, int y, int w, int h,
+                                    boolean selected) {
+        int bandH = Math.max(12, Math.min(20, h / 8));
+        int textY = y + h - bandH + (bandH - 8) / 2;
+        textShadow(g, font, Component.literal(ellipsize(font, label.getString(), w - 8)), x + 4, textY,
+                selected ? FoxPalette.ACCENT : FoxPalette.TEXT);
+    }
+
     public static void captionBand(GuiGraphics g, Font font, Component label, int x, int y, int w,
                                    int h, boolean selected) {
-        fill(g, x, y, w, h, 0xA8000000);
+        roundFillBottom(g, x, y, w, h, RADIUS_CARD, 0xA8000000);
         if (selected) {
             fill(g, x, y, w, 1, FoxPalette.ACCENT);
         }
-        text(g, font, Component.literal(ellipsize(font, label.getString(), w - 8)), x + 4,
-                y + (h - 8) / 2, selected ? FoxPalette.TEXT : FoxPalette.TEXT);
+        textShadow(g, font, Component.literal(ellipsize(font, label.getString(), w - 8)), x + 4,
+                y + (h - 8) / 2, FoxPalette.TEXT);
     }
 }

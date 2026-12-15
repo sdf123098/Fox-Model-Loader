@@ -8,7 +8,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 public final class RoulettePanelStyle {
-    public static final ResourceLocation MODEL_PANEL_ICONS = com.micaftic.morpher.core.api.resource.ResourceApi.nativeId(YesSteveModel.MOD_ID, "texture/model_panel_icons.png");
+    /** 新版图标集（与界面同一个 ui_icons.png，48px 单元格，8 列）。 */
+    private static final ResourceLocation UI_ICONS = com.micaftic.morpher.core.api.resource.ResourceApi.nativeId(YesSteveModel.MOD_ID, "texture/ui_icons.png");
+    private static final int ICON_CELL = 48;
+    private static final int ICON_COLUMNS = 8;
+    private static final int ICON_ATLAS_H = 432;
 
     public static final int BG = 0x90171A1D;
     public static final int PANEL = 0x4A34424A;
@@ -25,19 +29,20 @@ public final class RoulettePanelStyle {
     private RoulettePanelStyle() {
     }
 
+    /** 图标槽位，映射到 {@code ui_icons.png}（48px 单元格，8 列）；MINUS 无字形，画短横线。 */
     public enum Glyph {
-        MODEL(0, 0), SETTINGS(32, 0), ROULETTE(80, 0), APPLY(0, 16),
-        RELOAD(48, 16), UP(64, 16), ROOT(80, 16), CLEAR(48, 32),
-        CANCEL(64, 32), CLOSE(80, 32), SAVE(96, 32), DELETE(112, 32),
-        CREATE(0, 48), MOVE(16, 48), PLUS(32, 48), MINUS(48, 48),
-        INFO(96, 48), CHECK(112, 48);
+        MODEL(0, 0), SETTINGS(3, 0), ROULETTE(4, 3), APPLY(4, 1),
+        RELOAD(3, 2), UP(1, 1), ROOT(5, 2), CLEAR(6, 1),
+        CANCEL(3, 1), CLOSE(3, 1), SAVE(5, 4), DELETE(7, 4),
+        CREATE(0, 5), MOVE(3, 6), PLUS(0, 5), MINUS(-1, -1),
+        INFO(1, 2), CHECK(4, 1);
 
-        public final int u;
-        public final int v;
+        public final int column;
+        public final int row;
 
-        Glyph(int u, int v) {
-            this.u = u;
-            this.v = v;
+        Glyph(int column, int row) {
+            this.column = column;
+            this.row = row;
         }
     }
 
@@ -78,7 +83,13 @@ public final class RoulettePanelStyle {
     }
 
     public static void drawIcon(GuiGraphics g, Glyph glyph, int x, int y) {
-        g.blit(MODEL_PANEL_ICONS, x, y, 16, 16, glyph.u, glyph.v, 16, 16, 128, 64);
+        if (glyph.column < 0) {
+            fill(g, x + 4, y + 7, 8, 2, 0xFFFFFFFF);
+            return;
+        }
+        g.blit(UI_ICONS, x, y, 16, 16,
+                glyph.column * ICON_CELL, glyph.row * ICON_CELL,
+                ICON_CELL, ICON_CELL, ICON_COLUMNS * ICON_CELL, ICON_ATLAS_H);
     }
 
     public static void drawCentered(GuiGraphics g, Font font, Component text, int centerX, int y, int color) {

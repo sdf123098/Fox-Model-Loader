@@ -410,20 +410,30 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         Component title = tabTitle();
         Component meta = tabMeta();
         this.statusRight = tabStatus();
+        // 页脚每帧重置：切到不带页脚的标签时不再残留上一个标签的提示与页码。
+        this.footerLeft = Component.empty();
+        this.footerCenter = Component.empty();
+        this.footerRight = Component.empty();
         drawChrome(g, mouseX, mouseY, title, meta);
         int bodyMouseX = STATE.secondaryPanel == ModelPanelState.SecondaryPanel.NONE ? mouseX : -1;
         int bodyMouseY = STATE.secondaryPanel == ModelPanelState.SecondaryPanel.NONE ? mouseY : -1;
-        switch (STATE.activeTab) {
-            case MODEL -> renderModelTab(g, bodyMouseX, bodyMouseY, false);
-            case FAKE_PLAYERS -> {
-                if (isFakeListView()) {
-                    renderFakeList(g, bodyMouseX, bodyMouseY);
-                } else {
-                    renderModelTab(g, bodyMouseX, bodyMouseY, true);
+        // 导入 / 分类是整页二级页面：底下的模型页整版不画（否则半透明浮层会透出网格，
+        // 看不见的卡片也还挂着命中区）。CONFIRM 是弹窗，仍需底图。
+        boolean fullPageOverlay = STATE.secondaryPanel == ModelPanelState.SecondaryPanel.IMPORT
+                || STATE.secondaryPanel == ModelPanelState.SecondaryPanel.CATEGORIES;
+        if (!fullPageOverlay) {
+            switch (STATE.activeTab) {
+                case MODEL -> renderModelTab(g, bodyMouseX, bodyMouseY, false);
+                case FAKE_PLAYERS -> {
+                    if (isFakeListView()) {
+                        renderFakeList(g, bodyMouseX, bodyMouseY);
+                    } else {
+                        renderModelTab(g, bodyMouseX, bodyMouseY, true);
+                    }
                 }
+                case RESOURCE -> resourceSection.render(g, bodyMouseX, bodyMouseY);
+                case SETTINGS -> settingsSection.render(g, bodyMouseX, bodyMouseY);
             }
-            case RESOURCE -> resourceSection.render(g, bodyMouseX, bodyMouseY);
-            case SETTINGS -> settingsSection.render(g, bodyMouseX, bodyMouseY);
         }
         drawFooter(g);
         panelsSection.renderOverlay(g, mouseX, mouseY);
@@ -659,7 +669,7 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
     // ---------------------------------------------------------------- detail
 
     private void renderDetail(GuiGraphics g, int mouseX, int mouseY, int x, int y, int w, int h) {
-        FoxDraw.fill(g, x, y, w, h, FoxPalette.SURFACE_1);
+        FoxDraw.surface(g, x, y, w, h, FoxDraw.RADIUS_PANEL, FoxPalette.SURFACE_1, FoxPalette.OUTLINE);
         FoxDraw.text(g, this.font, Component.translatable("gui.foxmodelloader.model_panel.preview"),
                 x + 8, y + 8, FoxPalette.TEXT_SOFT);
         int previewTop = y + 22;
@@ -668,11 +678,12 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         renderPreview(g, assembly, STATE.selectedModelId, x + 4, previewTop, w - 8, previewH,
                 mouseX, mouseY);
         int nameY = previewTop + previewH + 2;
+        // 1.25 倍字号：省略宽度按缩放折算，否则长名字会冲出面板右边缘。
         FoxDraw.textScaled(g, this.font,
                 Component.literal(FoxDraw.ellipsize(this.font, assembly == null
                         ? Component.translatable("gui.foxmodelloader.model_panel.select_model")
                                 .getString()
-                        : displayName(STATE.selectedModelId, assembly), w - 20)),
+                        : displayName(STATE.selectedModelId, assembly), (int) ((w - 22) / 1.25f))),
                 x + 8, nameY, 1.25f, FoxPalette.TEXT);
         if (assembly != null) {
             FoxDraw.text(g, this.font, Component.literal(FoxDraw.ellipsize(this.font,
@@ -688,11 +699,6 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
                             : "gui.foxmodelloader.model_panel.star"), x + 22, nameY + 30,
                     starHover ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT);
             registerHit(x + 4, nameY + 26, w - 8, 16, null, this::toggleSelectedStar);
-            if (h > 300) {
-                FoxDraw.text(g, this.font,
-                        Component.translatable("gui.foxmodelloader.model_panel.preview_hint"), x + 8,
-                        nameY + 54, FoxPalette.TEXT_FAINT);
-            }
         }
 
         int applyH = 20;
@@ -1004,6 +1010,7 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         return out;
     }
 
+
     private boolean matchesModelFilter(String modelId, ModelAssembly assembly, Set<String> auth,
                                        Set<String> stars) {
         if (!STATE.modelFilter.matchesAvailability(controller.isLocalOnlyModel(modelId))) {
@@ -1082,6 +1089,26 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
             return;
         }
         applyModelAndTexture(entry.modelId(), STATE.selectedTextureId, assembly);
+    }
+
+    /** 设置 → 外观与主题：「显示原生动画卡片」当前值。 */
+    boolean nativeCardEnabled() {
+        try {
+            return com.micaftic.morpher.config.GeneralConfig.SHOW_NATIVE_MODEL_CARD == null
+                    || com.micaftic.morpher.config.GeneralConfig.SHOW_NATIVE_MODEL_CARD.get();
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** 切换「显示原生动画卡片」：开 = 卡片用模型包自带卡面，关 = 统一实时 3D 预览。 */
+    void toggleNativeCard() {
+        boolean next = !nativeCardEnabled();
+        try {
+            com.micaftic.morpher.config.GeneralConfig.SHOW_NATIVE_MODEL_CARD.set(next);
+            com.micaftic.morpher.config.GeneralConfig.SHOW_NATIVE_MODEL_CARD.save();
+        } catch (Throwable ignored) {
+        }
     }
 
     private void applySelectedModel() {

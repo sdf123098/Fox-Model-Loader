@@ -10,7 +10,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 public class ModelSyncStateOverlay implements HudOverlay {
-    private static final ResourceLocation MODEL_PANEL_ICONS = com.micaftic.morpher.core.api.resource.ResourceApi.nativeId(YesSteveModel.MOD_ID, "texture/model_panel_icons.png");
+    /** 新版图标集（{@code ui_icons.png}，48px 单元格，8 列）—— 旧的像素图集已删除。 */
+    private static final ResourceLocation UI_ICONS = com.micaftic.morpher.core.api.resource.ResourceApi.nativeId(YesSteveModel.MOD_ID, "texture/ui_icons.png");
+    private static final int ICON_CELL = 48;
     private static final int WIDTH = 190;
     private static final int HEIGHT = 42;
     private static final int GLASS = 0xD21F282E;
@@ -123,13 +125,14 @@ public class ModelSyncStateOverlay implements HudOverlay {
     private static void drawStatusIcon(GuiGraphics g, int x, int y, int color, Kind kind) {
         fill(g, x, y, 14, 14, 0x55303030);
         border(g, x, y, 14, 14, color);
-        int u = switch (kind) {
-            case ACTIVE -> 80;
-            case SUCCESS -> 112;
-            case FAILURE -> 64;
+        int column = switch (kind) {
+            case ACTIVE -> 3;   // REFRESH_CW
+            case SUCCESS -> 4;  // CHECK
+            case FAILURE -> 6;  // CIRCLE_X
         };
-        int v = kind == Kind.ACTIVE ? 0 : kind == Kind.SUCCESS ? 48 : 32;
-        g.blit(MODEL_PANEL_ICONS, x - 1, y - 1, 16, 16, u, v, 16, 16, 128, 64);
+        int row = kind == Kind.ACTIVE ? 2 : 1;
+        g.blit(UI_ICONS, x - 1, y - 1, 16, 16, column * ICON_CELL, row * ICON_CELL,
+                ICON_CELL, ICON_CELL, 8 * ICON_CELL, 432);
     }
 
     private static void fill(GuiGraphics g, int x, int y, int w, int h, int color) {
