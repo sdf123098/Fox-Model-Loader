@@ -1,0 +1,25 @@
+
+
+t.partmore_dx=args[14]?args[14]:0;
+t.partmore_dy=args[15]?args[15]:0;
+t.partmore_dz=args[16]?args[16]:0;
+
+t.dac=args[11];
+t.dc=args[4];
+t.ca.x=args[1];
+t.ca.y=args[2];
+t.ca.z=args[3];
+t.dt=fn.translate(t.ca);
+t.r=fn.matrixMultiply(t.dc,t.dt);
+t.rot=(ysm.shoot_item_id)?(90-q.eye_target_y_rotation):(q.body_y_rotation);
+
+t.x=((t.r.r23+t.partmore_dz)*math.sin(t.rot)+(t.r.r03+t.partmore_dx)*math.cos(t.rot))/16*0.7;
+t.y=(t.r.r13+t.partmore_dy)*0.7/16;
+t.z=((t.r.r03+t.partmore_dx)*math.sin(t.rot)-(t.r.r23+t.partmore_dz)*math.cos(t.rot))/16*0.7;
+
+t.dx=(args[7]*math.sin(t.rot)+args[5]*math.cos(t.rot))/8*0.7+args[12]*(args[13]*t.x-(t.dac.z*math.sin(t.rot)+t.dac.x*math.cos(t.rot))/16*0.7)/8;
+t.dy=args[6]*0.7/8+args[12]*(args[13]*t.y-t.dac.y*0.7/16)/8;
+t.dz=(args[5]*math.sin(t.rot)-args[7]*math.cos(t.rot))/8*0.7+args[12]*(args[13]*t.z-(t.dac.x*math.sin(t.rot)-t.dac.z*math.cos(t.rot))/16*0.7)/8;
+
+(ysm.shoot_item_id)?ysm.abs_particle(args[0], t.z,t.y,-t.x ,t.dx,t.dy,t.dz,args[8],args[9], args[10]):ysm.abs_particle(args[0], t.x,t.y,t.z ,t.dx,t.dy,t.dz,args[8],args[9], args[10]);
+

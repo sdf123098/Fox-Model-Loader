@@ -28,6 +28,9 @@ public class GeneralConfig {
     public static ModConfigSpec.BooleanValue SHOW_MODEL_ID_FIRST;
     public static ModConfigSpec.EnumValue<ModelPickerStyle> MODEL_PICKER_STYLE;
 
+    /** 卡片是否优先用模型包自带的原生卡面（gui_background / gui_foreground）。 */
+    public static ModConfigSpec.BooleanValue SHOW_NATIVE_MODEL_CARD;
+
     public static ModConfigSpec.BooleanValue SOPHISTICATEDBACKPACK;
 
     public static ModConfigSpec.BooleanValue PARCOOL;
@@ -220,6 +223,8 @@ public class GeneralConfig {
         SHOW_MODEL_ID_FIRST = builder.define("ShowModelIdFirst", false);
         builder.comment("Default presentation of the model selection grid. AUTO shows 3D cards when the list area is big enough and falls back to the classic icon+text grid otherwise. CARDS forces the card catalog (falls back only when not even one readable card fits). LIST forces the classic grid.");
         MODEL_PICKER_STYLE = builder.defineEnum("ModelPickerStyle", ModelPickerStyle.AUTO);
+        builder.comment("Show the model pack's native card art (gui_background / gui_foreground) on model cards. When off, cards always use the live 3D preview.");
+        SHOW_NATIVE_MODEL_CARD = builder.define("ShowNativeModelCard", true);
         builder.pop();
         builder.push("Integration");
         SOPHISTICATEDBACKPACK = builder.define("SophisticatedBackpack", true);

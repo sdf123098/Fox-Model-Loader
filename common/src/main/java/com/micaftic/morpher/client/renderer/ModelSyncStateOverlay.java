@@ -1,28 +1,29 @@
 package com.micaftic.morpher.client.renderer;
 
-import com.micaftic.morpher.YesSteveModel;
 import com.micaftic.morpher.client.ClientModelManager;
+import com.micaftic.morpher.client.gui.design.FoxDraw;
+import com.micaftic.morpher.client.gui.design.FoxIcon;
+import com.micaftic.morpher.client.gui.design.FoxPalette;
 import com.micaftic.morpher.config.LoadingStateConfig;
 import com.micaftic.morpher.core.api.client.HudOverlay;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
+/**
+ * Sync / model-loading popup.
+ *
+ * <p>Restyled to the Fox interface (2026-11-30): rounded glass plate, the shell palette
+ * ({@link FoxPalette}), a rounded progress track with an accent fill and a rounded status tile.
+ * Behaviour, anchoring and config keys are unchanged — only the drawing is new.</p>
+ */
 public class ModelSyncStateOverlay implements HudOverlay {
-    private static final Identifier MODEL_PANEL_ICONS = com.micaftic.morpher.core.api.resource.ResourceApi.nativeId(YesSteveModel.MOD_ID, "texture/model_panel_icons.png");
     private static final int WIDTH = 190;
     private static final int HEIGHT = 42;
-    private static final int GLASS = 0xD21F282E;
-    private static final int PANEL = 0xA0405058;
-    private static final int BORDER = 0xB8E4F5FF;
-    private static final int TRACK = 0x66303030;
-    private static final int RED = 0xFFE05252;
-    private static final int GOLD = 0xFFFFC857;
-    private static final int GREEN = 0xFF4CAF50;
-    private static final int BLUE = 0xFF5ECAE8;
-    private static final int TEXT = 0xFFEDE1CC;
-    private static final int MUTED = 0xFF9A9A9A;
+    private static final int RADIUS = 7;
+    private static final int TRACK = 0x33F4F4F4;
+    private static final int TEXT = FoxPalette.TEXT;
+    private static final int MUTED = FoxPalette.TEXT_SOFT;
 
     @Override
     public void render(GuiGraphicsExtractor g, Font font, float partialTick, int screenWidth, int screenHeight) {
@@ -40,14 +41,12 @@ public class ModelSyncStateOverlay implements HudOverlay {
         x = Math.max(4, Math.min(screenWidth - WIDTH - 4, x));
         y = Math.max(4, Math.min(screenHeight - HEIGHT - 4, y));
 
-        fill(g, x, y, WIDTH, HEIGHT, GLASS);
-        fill(g, x + 1, y + 1, WIDTH - 2, HEIGHT - 2, PANEL);
-        border(g, x, y, WIDTH, HEIGHT, BORDER);
-        drawStatusIcon(g, x + 11, y + 12, state.color(), state.kind());
-        g.text(font, state.title(), x + 32, y + 8, TEXT, false);
+        FoxDraw.surface(g, x, y, WIDTH, HEIGHT, RADIUS, FoxPalette.FRAME_DENSE, 0x24FFFFFF);
+        drawStatusIcon(g, x + 10, y + 9, state.color(), state.kind());
+        g.text(font, state.title(), x + 32, y + 6, TEXT, false);
         Component detail = trim(font, state.detail(), WIDTH - 42);
-        g.text(font, detail, x + 32, y + 21, MUTED, false);
-        drawProgress(g, x + 32, y + 34, WIDTH - 44, 3, state.progress(), state.color());
+        g.text(font, detail, x + 32, y + 19, MUTED, false);
+        drawProgress(g, x + 10, y + 33, WIDTH - 20, 4, state.progress(), state.color());
     }
 
     private static PopupState resolveState() {
@@ -63,14 +62,14 @@ public class ModelSyncStateOverlay implements HudOverlay {
                 return new PopupState(Kind.FAILURE,
                         Component.translatable("gui.foxmodelloader.sync_hint.failed"),
                         syncStatus.getMessage(),
-                        RED,
+                        FoxPalette.DANGER,
                         1.0f);
             }
             int total = Math.max(0, syncStatus.getTotalModels());
             return new PopupState(Kind.SUCCESS,
                     Component.translatable("gui.foxmodelloader.sync_hint.success"),
                     Component.translatable("gui.foxmodelloader.sync_hint.completed_models", total),
-                    GREEN,
+                    FoxPalette.ACCENT,
                     1.0f);
         }
         if (pending > 0) {
@@ -80,30 +79,30 @@ public class ModelSyncStateOverlay implements HudOverlay {
                 return new PopupState(Kind.ACTIVE,
                         Component.translatable("gui.foxmodelloader.sync_hint.syncing"),
                         Component.translatable("gui.foxmodelloader.sync_hint.syncing_models", synced, total),
-                        GOLD,
+                        FoxPalette.ACCENT,
                         Math.max(0.0f, Math.min(1.0f, (float) synced / total)));
             }
             return new PopupState(Kind.ACTIVE,
                     Component.translatable("gui.foxmodelloader.sync_hint.loading"),
                     Component.translatable("gui.foxmodelloader.sync_hint.loading_detail"),
-                    GOLD,
+                    FoxPalette.ACCENT,
                     0.18f);
         }
         return switch (syncStatus.getCurrentState()) {
             case WAITING -> new PopupState(Kind.ACTIVE,
                     Component.translatable("gui.foxmodelloader.sync_hint.waiting"),
                     Component.translatable("gui.foxmodelloader.sync_hint.waiting_detail"),
-                    BLUE,
+                    FoxPalette.ACCENT,
                     0.0f);
             case LOADING -> new PopupState(Kind.ACTIVE,
                     Component.translatable("gui.foxmodelloader.sync_hint.loading"),
                     Component.translatable("gui.foxmodelloader.sync_hint.loading_detail"),
-                    GOLD,
+                    FoxPalette.ACCENT,
                     0.18f);
             case PREPARING -> new PopupState(Kind.ACTIVE,
                     Component.translatable("gui.foxmodelloader.sync_hint.preparing"),
                     Component.translatable("gui.foxmodelloader.sync_hint.preparing_detail"),
-                    BLUE,
+                    FoxPalette.ACCENT,
                     0.34f);
             case SYNCING -> {
                 int total = Math.max(1, syncStatus.getTotalModels());
@@ -111,7 +110,7 @@ public class ModelSyncStateOverlay implements HudOverlay {
                 yield new PopupState(Kind.ACTIVE,
                         Component.translatable("gui.foxmodelloader.sync_hint.syncing"),
                         Component.translatable("gui.foxmodelloader.sync_hint.syncing_models", synced, total),
-                        GREEN,
+                        FoxPalette.ACCENT,
                         (float) synced / total);
             }
             case IDLE -> null;
@@ -146,35 +145,32 @@ public class ModelSyncStateOverlay implements HudOverlay {
         return Component.literal(text.substring(0, Math.max(0, keep)) + ellipsis);
     }
 
+    /** Rounded track with a rounded accent fill — the same bar language as the Fox panels. */
     private static void drawProgress(GuiGraphicsExtractor g, int x, int y, int w, int h, float progress, int color) {
-        fill(g, x, y, w, h, TRACK);
+        int radius = Math.max(1, h / 2 + 1);
+        FoxDraw.roundFill(g, x, y, w, h, radius, TRACK);
         int fillW = Math.max(0, Math.min(w, Math.round(w * progress)));
         if (fillW > 0) {
-            fill(g, x, y, fillW, h, color);
+            FoxDraw.roundFill(g, x, y, Math.max(radius * 2, fillW), h, radius, color);
         }
     }
 
+    /**
+     * Status tile: rounded plate + the new icon set ({@code ui_icons.png}).
+     *
+     * <p>旧实现用的是 {@code model_panel_icons.png} 的像素图标（与新版界面不是一个图标体系），
+     * 这里换成 {@link FoxDraw#icon}，配色仍跟随状态色。</p>
+     */
     private static void drawStatusIcon(GuiGraphicsExtractor g, int x, int y, int color, Kind kind) {
-        fill(g, x, y, 14, 14, 0x55303030);
-        border(g, x, y, 14, 14, color);
-        int u = switch (kind) {
-            case ACTIVE -> 80;
-            case SUCCESS -> 112;
-            case FAILURE -> 64;
+        int size = 16;
+        FoxDraw.roundFill(g, x, y, size, size, 5, FoxPalette.SURFACE_4);
+        FoxDraw.roundOutline(g, x, y, size, size, 5, FoxPalette.alpha(color, 0xB0));
+        FoxIcon icon = switch (kind) {
+            case ACTIVE -> FoxIcon.REFRESH_CW;
+            case SUCCESS -> FoxIcon.CHECK;
+            case FAILURE -> FoxIcon.CIRCLE_X;
         };
-        int v = kind == Kind.ACTIVE ? 0 : kind == Kind.SUCCESS ? 48 : 32;
-        g.blit(MODEL_PANEL_ICONS, x - 1, y - 1, x + 15, y + 15, u / 128.0f, (u + 16) / 128.0f, v / 64.0f, (v + 16) / 64.0f);
-    }
-
-    private static void fill(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
-        g.fillGradient(x, y, x + w, y + h, color, color);
-    }
-
-    private static void border(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
-        fill(g, x, y, w, 1, color);
-        fill(g, x, y + h - 1, w, 1, color);
-        fill(g, x, y, 1, h, color);
-        fill(g, x + w - 1, y, 1, h, color);
+        FoxDraw.iconCentered(g, icon, x, y, size, size, 10, color);
     }
 
     private static int safeInt(Integer value, int fallback) {

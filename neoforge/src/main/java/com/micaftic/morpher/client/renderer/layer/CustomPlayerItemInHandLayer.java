@@ -163,7 +163,11 @@ public class CustomPlayerItemInHandLayer extends GeoLayerRenderer<CustomPlayerEn
                 continue;
             }
             String name = bone.getName().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
-            if (name.endsWith("handlocator") || name.equals("itemlocator") || name.endsWith("handloc")) {
+            // 锚点骨（*Locator / *Anchor / *HandLoc）只是物品挂点，不是模型自带的武器几何。
+            // 必须在剥后缀之前按原名字跳过：旧逻辑先剥 "locator" 再匹配，`BladeLocator` 会变成
+            // `blade` 被误判成"模型自带剑"，于是所有剑都不渲染（实机就是剑全消失）。
+            if (name.endsWith("locator") || name.endsWith("anchor") || name.equals("itemlocator")
+                    || name.endsWith("handloc")) {
                 continue;
             }
             while (!name.isEmpty() && Character.isDigit(name.charAt(name.length() - 1))) {

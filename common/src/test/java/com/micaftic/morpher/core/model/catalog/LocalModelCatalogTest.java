@@ -199,8 +199,22 @@ class LocalModelCatalogTest {
 
         ScanResult result = catalog().scan(base, false, FOLDER_DETECTOR, Map.of());
 
-        assertTrue(result.entries().containsKey("my pack/cirno"));
+        assertTrue(result.entries().containsKey("my_pack/cirno"));
         assertTrue(result.entries().containsKey("other/folder"));
+    }
+
+    /**
+     * 客户端 key 必须与服务端扫描器（{@link LocalModelScanner#normalizeModelId} / ModelIdUtil）一致。
+     *
+     * <p>历史实现只做小写 + 折叠斜杠，带空格/括号的模型名在两端会得到不同 id：
+     * 同一个模型在列表里出现两次，而且本地 id 永远匹配不上服务端清单，同步一开始就被清掉。</p>
+     */
+    @Test
+    void canonicalKey_matchesServerScannerNormalization() {
+        assertEquals(LocalModelScanner.normalizeModelId("Fox (v2).ysm"),
+                LocalModelCatalog.normalizeLocalId("Fox (v2).ysm"));
+        assertEquals("fox_v2_", LocalModelCatalog.normalizeLocalId("Fox (v2).ysm"));
+        assertEquals("fox_v2_", LocalModelCatalog.canonicalKey("Fox (v2)"));
     }
 
     @Test

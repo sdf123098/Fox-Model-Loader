@@ -43,7 +43,13 @@ public class PlayerStateSynchronizer {
 
     private boolean isShieldBlocking = false;
 
-    private String syncedModelId = StringPool.EMPTY;
+    /**
+     * 远端是否仍处于"正在播放一段一次性动画"的状态。
+     *
+     * <p>只用于判断 stop 事件要不要真的下发；动画 key 本身不进 full sync 快照
+     * （否则重连 / 换维度 / 新玩家进入会重放上一次动画）。</p>
+     */
+    private boolean animationPlaying;
 
     private S2CSyncPlayerStatePacket syncMessage = new S2CSyncPlayerStatePacket(-1);
 
@@ -150,13 +156,22 @@ public class PlayerStateSynchronizer {
         getOrCreateSyncMessage(serverPlayer, true).removeEffect(effect);
     }
 
+    /**
+     * 一次性"播放指定动画"事件（沿用历史上的 modelSwitch 字段下发）。
+     *
+     * <p>关键约束：这是**事件**，不是状态。绝不能写进 full sync 快照，否则任何一次
+     * 重连 / 换维度 / 新玩家进入 / 模型重发都会把上一次播放的动画再广播一遍，
+     * 多人环境下表现为"我一个人放了动画，其他玩家的模型同时重放同一段动画"。</p>
+     */
     public void syncModelSwitch(ServerPlayer serverPlayer, boolean sendNow, String modelId) {
-        if (!StringUtils.isEmpty(modelId) || !StringUtils.isEmpty(this.syncedModelId)) {
-            this.syncedModelId = modelId;
-            getOrCreateSyncMessage(serverPlayer, sendNow).setModelSwitch(modelId);
-            if (sendNow) {
-                trySendSync(serverPlayer);
-            }
+        String animationKey = modelId == null ? StringPool.EMPTY : modelId;
+        if (animationKey.isEmpty() && !this.animationPlaying) {
+            return;
+        }
+        this.animationPlaying = !animationKey.isEmpty();
+        getOrCreateSyncMessage(serverPlayer, sendNow).setModelSwitch(animationKey);
+        if (sendNow) {
+            trySendSync(serverPlayer);
         }
     }
 
@@ -202,7 +217,10 @@ public class PlayerStateSynchronizer {
         if (ShieldBlockCooldownEvent.isOnCooldown(serverPlayer)) {
             message.setShieldBlockCooldown(true);
         }
-        message.setModelSwitch(this.syncedModelId);
+        // full sync 是状态快照，不能携带一次性动画事件：显式下发空 key，
+        // 顺带把接收端可能残留的"播放中/被禁用基础姿势"状态清掉，
+        // 否则远端模型会卡在上一段动画里（看起来像所有玩家一起放攻击动画）。
+        message.setModelSwitch(StringPool.EMPTY);
         return message;
     }
 

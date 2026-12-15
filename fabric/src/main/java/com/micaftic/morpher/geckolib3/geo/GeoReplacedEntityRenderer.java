@@ -313,6 +313,11 @@ public abstract class GeoReplacedEntityRenderer<TEntity extends LivingEntity, T 
     }
 
     private static void applyFallFlyingRotation(LivingEntity entity, PoseStack poseStack, float partialTicks, boolean autoSpinAttack, boolean animationHandlesPitch) {
+        if (animationHandlesPitch) {
+            // 模型动画自己写了整机飞行姿态（俯仰 + 航向）。渲染层若再叠加原版俯仰或
+            // "速度/视角夹角"的航向补偿，就会出现双旋转：同一模型飞起来角度诡异、转向时跳变。
+            return;
+        }
         float ticks = (float) entity.getFallFlyingTicks() + partialTicks;
         float progress = Mth.clamp(ticks * ticks / 100.0f, 0.0f, 1.0f);
         if (!autoSpinAttack && !animationHandlesPitch) {

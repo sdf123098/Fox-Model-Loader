@@ -20,7 +20,7 @@ public final class Blaze3DBoneSkinPipeline {
     static final Identifier SHADER = com.micaftic.morpher.core.api.resource.ResourceApi.nativeId("foxmodelloader", "core/blaze3d_bone_skin");
     static final Identifier TRANSLUCENT_SHADER = com.micaftic.morpher.core.api.resource.ResourceApi.nativeId(
             "foxmodelloader", "core/blaze3d_bone_skin_translucent");
-    /** 现代 HUD（client.renderer.modernhud 包）复用。 */
+    /** 骨骼蒙皮管线共用。 */
     public static final RenderPipeline PIPELINE = buildPipeline(
             com.micaftic.morpher.core.api.resource.ResourceApi.nativeId("foxmodelloader", "pipeline/blaze3d_bone_skin"),
                     SHADER, ColorTargetState.DEFAULT);
