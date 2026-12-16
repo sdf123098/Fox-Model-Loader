@@ -613,6 +613,10 @@ public final class ServerModelManager {
     }
 
     private static RawYsmModel parseUploadedModel(byte[] raw, String source, LocalModelScanner.Kind importKind) throws Exception {
+        RawYsmModel coreModel = com.micaftic.morpher.spmcore.CoreImportFacade.tryImportNonYsmWithGate(raw, source);
+        if (coreModel != null) {
+            return coreModel;
+        }
         return switch (importKind) {
             case YSM -> parseBinaryModel(raw, source);
             case ZIP -> parseArchiveModel(raw, source);

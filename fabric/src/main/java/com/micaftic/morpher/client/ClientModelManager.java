@@ -1255,6 +1255,10 @@ public class ClientModelManager {
     }
 
     private static RawYsmModel parseImportModel(String fileName, byte[] data) throws Exception {
+        RawYsmModel coreModel = com.micaftic.morpher.spmcore.CoreImportFacade.tryImportNonYsmWithGate(data, fileName);
+        if (coreModel != null) {
+            return coreModel;
+        }
         String lower = fileName == null ? "" : fileName.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".ysm")) {
             return parseYsmImport(data, fileName);

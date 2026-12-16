@@ -15,6 +15,10 @@ apply from: rootProject.file('gradle/verify-native-abi.gradle')
 allprojects {
     group = rootProject.maven_group
     version = rootProject.mod_version
+
+    tasks.withType(Test).configureEach {
+        maxHeapSize = '1536m'
+    }
 }
 
 // :fabric keeps the Architectury toolchain (dev.architectury.loom + architectury-plugin) so the
