@@ -2,10 +2,14 @@ package com.micaftic.morpher.core.gpu;
 
 import com.elfmcys.yesstevemodel.geckolib3.geo.ModelRendererBridge.BoneRenderPass;
 import com.elfmcys.yesstevemodel.geckolib3.geo.render.built.GeoModel;
+import com.micaftic.morpher.core.model.CoreMigrationMode;
+import com.micaftic.morpher.core.model.PoseEvaluationPort;
+import com.micaftic.morpher.spmcore.SpmCoreHostRuntime;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -60,6 +64,11 @@ public final class Blaze3DBoneMatrices {
             return false;
         }
 
+        CoreMigrationMode mode = CoreMigrationMode.renderPoseMode();
+        if (mode == CoreMigrationMode.CORE) {
+            return writeWithCore(model, rootPose, rootNormal, boneParams, stateBuffer, packedLight, out, bonePass);
+        }
+
         ensureBoneScratch(boneCount);
         Arrays.fill(boneVisibleScratch, 0, boneCount, false);
         out.clear();
@@ -109,7 +118,104 @@ public final class Blaze3DBoneMatrices {
         }
 
         out.flip();
+        if (mode == CoreMigrationMode.SHADOW) {
+            auditShadowPose(model, boneParams, stateBuffer, boneCount);
+        }
         return true;
+    }
+
+    private static boolean writeWithCore(
+            GeoModel model,
+            Matrix4f rootPose,
+            Matrix3f rootNormal,
+            float[] boneParams,
+            float[] stateBuffer,
+            int packedLight,
+            ByteBuffer out,
+            BoneRenderPass bonePass
+    ) {
+        int boneCount = model.bakedBones.size();
+        TopologySnapshot topology = snapshotTopology(model.bakedBones, boneCount);
+        PoseEvaluationPort.EvaluatedPose pose = SpmCoreHostRuntime.posePort().evaluateBonePose(
+                topology.names,
+                topology.parents,
+                topology.pivots,
+                boneParams,
+                stateBuffer,
+                topology.glow,
+                boneCount
+        );
+        if (!pose.success()) {
+            return false;
+        }
+        SpmCoreHostRuntime.posePort().applyLocatorStateBuffer(pose, boneParams, stateBuffer);
+        rootPose.get(matrix4Scratch);
+        rootNormal.get(matrix3Scratch);
+        int passMode = bonePass == BoneRenderPass.GLOW
+                ? PoseEvaluationPort.PASS_GLOW
+                : (bonePass == BoneRenderPass.NON_GLOW ? PoseEvaluationPort.PASS_NON_GLOW : PoseEvaluationPort.PASS_ALL);
+        return SpmCoreHostRuntime.posePort().writeBlaze3DTexelRecords(
+                pose,
+                matrix4Scratch,
+                matrix3Scratch,
+                topology.glow,
+                stateBuffer,
+                packedLight,
+                out,
+                passMode
+        );
+    }
+
+    private static void auditShadowPose(GeoModel model, float[] boneParams, float[] stateBuffer, int boneCount) {
+        TopologySnapshot topology = snapshotTopology(model.bakedBones, boneCount);
+        PoseEvaluationPort.EvaluatedPose pose = SpmCoreHostRuntime.posePort().evaluateBonePose(
+                topology.names,
+                topology.parents,
+                topology.pivots,
+                boneParams,
+                stateBuffer,
+                topology.glow,
+                boneCount
+        );
+        if (!pose.success()) {
+            return;
+        }
+        float[] transforms = pose.localTransforms16();
+        for (int i = 0; i < boneCount; i++) {
+            Matrix4f legacyMat = boneLocalScratch[i];
+            if (legacyMat == null) {
+                continue;
+            }
+            legacyMat.get(matrix4Scratch);
+            float maxDelta = 0.0f;
+            int off = i * 16;
+            for (int j = 0; j < 16; j++) {
+                maxDelta = Math.max(maxDelta, Math.abs(matrix4Scratch[j] - transforms[off + j]));
+            }
+            if (maxDelta > 1.0e-3f) {
+                SpmCoreHostRuntime.posePort().recordShadowDiff("blaze3d", i, maxDelta);
+            }
+        }
+    }
+
+    private static TopologySnapshot snapshotTopology(List<GeoModel.BakedBone> bones, int boneCount) {
+        List<String> names = new ArrayList<>(boneCount);
+        int[] parents = new int[boneCount];
+        float[] pivots = new float[boneCount * 3];
+        boolean[] glow = new boolean[boneCount];
+        for (int i = 0; i < boneCount; i++) {
+            GeoModel.BakedBone bone = bones.get(i);
+            names.add(bone.name);
+            parents[i] = bone.parentIdx;
+            pivots[i * 3] = bone.pivotX;
+            pivots[i * 3 + 1] = bone.pivotY;
+            pivots[i * 3 + 2] = bone.pivotZ;
+            glow[i] = bone.glow;
+        }
+        return new TopologySnapshot(names, parents, pivots, glow);
+    }
+
+    private record TopologySnapshot(List<String> names, int[] parents, float[] pivots, boolean[] glow) {
     }
 
     public static boolean isBoneGlowing(GeoModel.BakedBone bone, int boneIndex, float[] stateBuffer) {
