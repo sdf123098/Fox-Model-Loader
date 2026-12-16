@@ -1,6 +1,7 @@
 package com.micaftic.morpher.client.renderer.preview.pip;
 
 import com.micaftic.morpher.client.render.RenderContext;
+import com.micaftic.morpher.core.gpu.VulkanBoneArena;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -29,11 +30,13 @@ public final class YsmPreviewPipRenderer extends PictureInPictureRenderer<YsmPre
     protected void renderToTexture(YsmPreviewRenderState state, PoseStack poseStack, SubmitNodeCollector collector) {
         boolean previous = RenderContext.isModelPreview();
         RenderContext.setModelPreview(true);
+        VulkanBoneArena.beginPreviewFrame();
         poseStack.pushPose();
         try {
             state.request().render(poseStack, collector, null);
         } finally {
             poseStack.popPose();
+            VulkanBoneArena.endPreviewFrame();
             RenderContext.setModelPreview(previous);
         }
     }

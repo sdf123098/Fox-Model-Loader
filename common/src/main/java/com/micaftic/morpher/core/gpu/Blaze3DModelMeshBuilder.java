@@ -2,9 +2,9 @@ package com.micaftic.morpher.core.gpu;
 
 import com.elfmcys.yesstevemodel.geckolib3.geo.render.built.GeoModel;
 import com.micaftic.morpher.util.ResourceLifecycleStats;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
@@ -12,13 +12,17 @@ import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 public final class Blaze3DModelMeshBuilder {
     private Blaze3DModelMeshBuilder() {
     }
 
     public static Blaze3DModelMesh build(GeoModel model) {
-        if (model.bakedBones == null || model.bakedBones.isEmpty()) return null;
+        if (model == null || model.bakedBones == null || model.bakedBones.isEmpty()
+                || model.bakedBones.stream().anyMatch(Objects::isNull)) {
+            return null;
+        }
         RenderSystem.assertOnRenderThread();
         GpuDevice device = RenderSystem.getDevice();
         if (device == null) {
@@ -30,7 +34,6 @@ public final class Blaze3DModelMeshBuilder {
         if (meshData == null) return null;
         GpuBuffer vertexBuffer = null;
         GpuBuffer indexBuffer = null;
-        GpuBuffer boneMatrixBuffer = null;
         try {
             if (meshData.vertexCount <= 0 || meshData.indexCount <= 0 || meshData.boneCount <= 0) {
                 GpuDebugLog.warn("Blaze3D mesh build failed: invalid mesh vertices={} indices={} bones={}",
@@ -48,36 +51,22 @@ public final class Blaze3DModelMeshBuilder {
                     GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_COPY_DST,
                     meshData.indices
             );
-            boneMatrixBuffer = device.createBuffer(
-                    () -> "foxmodelloader_model_bone_matrices",
-                    GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER | GpuBuffer.USAGE_COPY_DST,
-                    (long) meshData.boneCount * Blaze3DModelMesh.BONE_MATRIX_BYTES
-            );
 
-            GpuDebugLog.info("Blaze3D mesh buffers built vertices={} indices={} bones={} pm1={}+{} pm2={}+{} pm3={}+{}",
+            GpuDebugLog.info("Blaze3D mesh buffers built vertices={} indices={} bones={} pages={} segments={}",
                     meshData.vertexCount, meshData.indexCount, meshData.boneCount,
-                    meshData.partMask1Start, meshData.partMask1Count,
-                    meshData.partMask2Start, meshData.partMask2Count,
-                    meshData.partMask3Start, meshData.partMask3Count);
+                    Blaze3DBonePages.pageCount(meshData.boneCount), meshData.segments.size());
 
             return new Blaze3DModelMesh(
                     vertexBuffer,
                     indexBuffer,
-                    boneMatrixBuffer,
                     meshData.vertexCount,
                     meshData.indexCount,
                     meshData.boneCount,
-                    meshData.partMask1Start,
-                    meshData.partMask1Count,
-                    meshData.partMask2Start,
-                    meshData.partMask2Count,
-                    meshData.partMask3Start,
-                    meshData.partMask3Count
+                    meshData.segments
             );
         } catch (Throwable t) {
             closeQuietly(vertexBuffer);
             closeQuietly(indexBuffer);
-            closeQuietly(boneMatrixBuffer);
             GpuDebugLog.warn("Blaze3D mesh build failed: {}: {}", t.getClass().getSimpleName(), String.valueOf(t.getMessage()));
             return null;
         } finally {
@@ -85,7 +74,11 @@ public final class Blaze3DModelMeshBuilder {
         }
     }
 
-    private static Blaze3DMeshData buildMeshData(GeoModel model) {
+    static Blaze3DMeshData buildMeshData(GeoModel model) {
+        if (model == null || model.bakedBones == null || model.bakedBones.isEmpty()
+                || model.bakedBones.stream().anyMatch(Objects::isNull)) {
+            return null;
+        }
         int totalQuads = 0;
         for (GeoModel.BakedBone bone : model.bakedBones) {
             for (GeoModel.BakedCube cube : bone.cubes) {
@@ -97,60 +90,79 @@ public final class Blaze3DModelMeshBuilder {
         int indexCount = totalQuads * 6;
         long vertexBytes = (long) vertexCount * Blaze3DModelMesh.VERTEX_STRIDE;
         long indexBytes = (long) indexCount * Integer.BYTES;
-        ByteBuffer vertices = MemoryUtil.memAlloc(Math.toIntExact(vertexBytes)).order(ByteOrder.nativeOrder());
+        if (vertexBytes > Integer.MAX_VALUE || indexBytes > Integer.MAX_VALUE) {
+            return null;
+        }
+        ByteBuffer vertices = MemoryUtil.memAlloc((int) vertexBytes).order(ByteOrder.nativeOrder());
         ResourceLifecycleStats.onDirectBufferAllocated(null, vertexBytes);
-        List<QuadRecord> quads = new ArrayList<>(totalQuads);
-
-        for (int boneIdx = 0; boneIdx < model.bakedBones.size(); boneIdx++) {
-            GeoModel.BakedBone bone = model.bakedBones.get(boneIdx);
-            for (GeoModel.BakedCube cube : bone.cubes) {
-                for (GeoModel.BakedQuad quad : cube.quads) {
-                    int vertexOffset = vertices.position() / Blaze3DModelMesh.VERTEX_STRIDE;
-                    for (int v = 0; v < 4; v++) {
-                        vertices.putFloat(quad.x(v));
-                        vertices.putFloat(quad.y(v));
-                        vertices.putFloat(quad.z(v));
-                        vertices.putFloat(quad.u(v));
-                        vertices.putFloat(quad.v(v));
-                        vertices.put(packSnorm8(quad.normalX));
-                        vertices.put(packSnorm8(quad.normalY));
-                        vertices.put(packSnorm8(quad.normalZ));
-                        vertices.put((byte) 0);
-                        // Vulkan 对齐：BoneId/Cullable 用 4 字节 R32_UINT（步长 32 = 4 的倍数）
-                        vertices.putInt(boneIdx);
-                        vertices.putInt(cube.cullable ? 1 : 0);
+        ByteBuffer indices = null;
+        try {
+            List<QuadRecord> quads = new ArrayList<>(totalQuads);
+            for (int boneIdx = 0; boneIdx < model.bakedBones.size(); boneIdx++) {
+                GeoModel.BakedBone bone = model.bakedBones.get(boneIdx);
+                int page = Blaze3DBonePages.pageForBone(boneIdx);
+                for (GeoModel.BakedCube cube : bone.cubes) {
+                    for (GeoModel.BakedQuad quad : cube.quads) {
+                        int vertexOffset = vertices.position() / Blaze3DModelMesh.VERTEX_STRIDE;
+                        for (int v = 0; v < 4; v++) {
+                            vertices.putFloat(quad.x(v));
+                            vertices.putFloat(quad.y(v));
+                            vertices.putFloat(quad.z(v));
+                            vertices.putFloat(quad.u(v));
+                            vertices.putFloat(quad.v(v));
+                            vertices.put(packSnorm8(quad.normalX));
+                            vertices.put(packSnorm8(quad.normalY));
+                            vertices.put(packSnorm8(quad.normalZ));
+                            vertices.put((byte) 0);
+                            vertices.putInt(boneIdx);
+                            vertices.putInt(cube.cullable ? 1 : 0);
+                        }
+                        quads.add(new QuadRecord(vertexOffset, page, bone.partMask, quad.translucent));
                     }
-                    quads.add(new QuadRecord(vertexOffset, bone.partMask));
                 }
             }
-        }
-        vertices.flip();
+            vertices.flip();
 
-        quads.sort(Comparator.comparingInt(q -> q.partMask));
-        ByteBuffer indices = MemoryUtil.memAlloc(Math.toIntExact(indexBytes)).order(ByteOrder.nativeOrder());
-        ResourceLifecycleStats.onDirectBufferAllocated(null, indexBytes);
-        Blaze3DMeshData data = new Blaze3DMeshData(vertices, indices, vertexCount, indexCount, model.bakedBones.size());
-        int currentPartMask = -1;
-        int rangeStart = 0;
-        int indexOffset = 0;
-        for (QuadRecord quad : quads) {
-            if (quad.partMask != currentPartMask) {
-                closeRange(data, currentPartMask, rangeStart, indexOffset);
-                currentPartMask = quad.partMask;
-                rangeStart = indexOffset;
+            quads.sort(Comparator.comparingInt(QuadRecord::page)
+                    .thenComparingInt(q -> q.translucent ? 1 : 0)
+                    .thenComparingInt(QuadRecord::partMask));
+            indices = MemoryUtil.memAlloc((int) indexBytes).order(ByteOrder.nativeOrder());
+            ResourceLifecycleStats.onDirectBufferAllocated(null, indexBytes);
+            Blaze3DMeshData data = new Blaze3DMeshData(vertices, indices, vertexCount, indexCount, model.bakedBones.size());
+            int currentPage = -1;
+            int currentPartMask = -1;
+            boolean currentTranslucent = false;
+            int rangeStart = 0;
+            int indexOffset = 0;
+            for (QuadRecord quad : quads) {
+                if (quad.page != currentPage || quad.partMask != currentPartMask || quad.translucent != currentTranslucent) {
+                    closeSegment(data, currentPage, currentPartMask, currentTranslucent, rangeStart, indexOffset);
+                    currentPage = quad.page;
+                    currentPartMask = quad.partMask;
+                    currentTranslucent = quad.translucent;
+                    rangeStart = indexOffset;
+                }
+                int v = quad.vertexOffset;
+                indices.putInt(v);
+                indices.putInt(v + 1);
+                indices.putInt(v + 2);
+                indices.putInt(v);
+                indices.putInt(v + 2);
+                indices.putInt(v + 3);
+                indexOffset += 6;
             }
-            int v = quad.vertexOffset;
-            indices.putInt(v);
-            indices.putInt(v + 1);
-            indices.putInt(v + 2);
-            indices.putInt(v);
-            indices.putInt(v + 2);
-            indices.putInt(v + 3);
-            indexOffset += 6;
+            closeSegment(data, currentPage, currentPartMask, currentTranslucent, rangeStart, indexOffset);
+            indices.flip();
+            return data;
+        } catch (Throwable failure) {
+            if (indices != null) {
+                ResourceLifecycleStats.onDirectBufferFreed(null, indexBytes);
+                MemoryUtil.memFree(indices);
+            }
+            ResourceLifecycleStats.onDirectBufferFreed(null, vertexBytes);
+            MemoryUtil.memFree(vertices);
+            throw failure;
         }
-        closeRange(data, currentPartMask, rangeStart, indexOffset);
-        indices.flip();
-        return data;
     }
 
     private static byte packSnorm8(float value) {
@@ -160,24 +172,11 @@ public final class Blaze3DModelMeshBuilder {
         return (byte) packed;
     }
 
-    private static void closeRange(Blaze3DMeshData data, int partMask, int start, int end) {
+    private static void closeSegment(Blaze3DMeshData data, int page, int partMask,
+            boolean translucent, int start, int end) {
         int count = end - start;
-        if (count <= 0) return;
-        switch (partMask) {
-            case 1 -> {
-                data.partMask1Start = start;
-                data.partMask1Count = count;
-            }
-            case 2 -> {
-                data.partMask2Start = start;
-                data.partMask2Count = count;
-            }
-            case 3 -> {
-                data.partMask3Start = start;
-                data.partMask3Count = count;
-            }
-            default -> {
-            }
+        if (count > 0 && page >= 0) {
+            data.segments.add(new Blaze3DDrawPlan.Segment(page, partMask, translucent, start, count));
         }
     }
 
@@ -191,18 +190,13 @@ public final class Blaze3DModelMeshBuilder {
         }
     }
 
-    private static final class Blaze3DMeshData {
+    static final class Blaze3DMeshData implements AutoCloseable {
         final ByteBuffer vertices;
         final ByteBuffer indices;
         final int vertexCount;
         final int indexCount;
         final int boneCount;
-        int partMask1Start;
-        int partMask1Count;
-        int partMask2Start;
-        int partMask2Count;
-        int partMask3Start;
-        int partMask3Count;
+        final List<Blaze3DDrawPlan.Segment> segments = new ArrayList<>();
 
         Blaze3DMeshData(ByteBuffer vertices, ByteBuffer indices, int vertexCount, int indexCount, int boneCount) {
             this.vertices = vertices;
@@ -211,6 +205,8 @@ public final class Blaze3DModelMeshBuilder {
             this.indexCount = indexCount;
             this.boneCount = boneCount;
         }
+
+        @Override public void close() { release(); }
 
         void release() {
             if (vertices != null) {
@@ -224,6 +220,6 @@ public final class Blaze3DModelMeshBuilder {
         }
     }
 
-    private record QuadRecord(int vertexOffset, int partMask) {
+    private record QuadRecord(int vertexOffset, int page, int partMask, boolean translucent) {
     }
 }

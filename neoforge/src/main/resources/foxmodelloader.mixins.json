@@ -8,7 +8,8 @@
     "defaultRequire": 1
   },
   "client": [
-    "client.LevelRendererAccessor", "client.ArrowEntityAccessor",
+    "client.LevelRendererAccessor",
+    "client.ArrowEntityAccessor",
     "client.CameraAccessor",
     "client.MinecraftAccessor",
     "client.GuiRendererMixin",
@@ -20,13 +21,15 @@
     "client.EntityRenderDispatcherMixin",
     "client.FishingHookAccessor",
     "client.GuiEntityRendererMixin",
-    
     "client.LivingRendererMixin",
     "client.PauseScreenMixin",
     "client.ScreenAccessor",
     "client.ThrowableItemProjectileAccessor",
     "client.WingsLayerMixin",
-    "client.WorldRendererMixin"
+    "client.WorldRendererMixin",
+    "client.GameRendererMixin",
+    "client.RenderSystemGlobalsMixin",
+    "client.VulkanFeatureRendererMixin"
   ],
   "mixins": [
     "AbstractArrowEntityMixin",

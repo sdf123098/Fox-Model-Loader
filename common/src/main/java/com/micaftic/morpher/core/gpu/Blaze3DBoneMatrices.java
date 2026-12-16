@@ -1,5 +1,6 @@
 package com.micaftic.morpher.core.gpu;
 
+import com.elfmcys.yesstevemodel.geckolib3.geo.ModelRendererBridge.BoneRenderPass;
 import com.elfmcys.yesstevemodel.geckolib3.geo.render.built.GeoModel;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -8,8 +9,13 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
 
+/**
+ * Evaluates FMLR {@link GeoModel} bone transforms into the 144B/bone RGBA32F texel layout
+ * shared with SPM's Blaze3D shaders (temporary adapter until M4 replaces GeoModel with Core poses).
+ */
 public final class Blaze3DBoneMatrices {
-    private static final int FULL_BRIGHT_LIGHT = 0xF000F0;
+    public static final int FULL_BRIGHT_LIGHT = 0xF000F0;
+
     private static final float[] matrix4Scratch = new float[16];
     private static final float[] matrix3Scratch = new float[9];
     private static final Matrix4f identityScratch = new Matrix4f();
@@ -24,7 +30,6 @@ public final class Blaze3DBoneMatrices {
     private Blaze3DBoneMatrices() {
     }
 
-    /** CPU 计算骨骼矩阵到 144B/bone 布局。 */
     public static boolean write(
             GeoModel model,
             Matrix4f rootPose,
@@ -34,7 +39,23 @@ public final class Blaze3DBoneMatrices {
             int packedLight,
             ByteBuffer out
     ) {
-        int boneCount = model.bakedBones == null ? 0 : model.bakedBones.size();
+        return write(model, rootPose, rootNormal, boneParams, stateBuffer, packedLight, out, BoneRenderPass.ALL);
+    }
+
+    public static boolean write(
+            GeoModel model,
+            Matrix4f rootPose,
+            Matrix3f rootNormal,
+            float[] boneParams,
+            float[] stateBuffer,
+            int packedLight,
+            ByteBuffer out,
+            BoneRenderPass bonePass
+    ) {
+        if (model == null || model.bakedBones == null || out == null) {
+            return false;
+        }
+        int boneCount = model.bakedBones.size();
         if (boneCount <= 0 || boneParams == null || boneParams.length < boneCount * 12) {
             return false;
         }
@@ -57,7 +78,12 @@ public final class Blaze3DBoneMatrices {
 
         for (int i = 0; i < boneCount; i++) {
             GeoModel.BakedBone bone = model.bakedBones.get(i);
-            if (!boneVisibleScratch[i]) {
+            boolean glowing = isBoneGlowing(bone, i, stateBuffer);
+            boolean passVisible = boneVisibleScratch[i]
+                    && (bonePass == BoneRenderPass.ALL
+                    || (bonePass == BoneRenderPass.NON_GLOW && !glowing)
+                    || (bonePass == BoneRenderPass.GLOW && glowing));
+            if (!passVisible) {
                 writeMatrix4(out, identityScratch.identity());
                 writeIdentityNormal(out);
                 out.putFloat(0.0f);
@@ -75,14 +101,56 @@ public final class Blaze3DBoneMatrices {
             globalNormalScratch.set(rootNormal).mul(localNormalScratch);
             writeMatrix3AsMatrix4(out, globalNormalScratch);
 
-            out.putFloat((float) (bone.glow ? FULL_BRIGHT_LIGHT : packedLight));
+            int resolvedLight = resolveBonePackedLight(bone, i, stateBuffer, packedLight);
+            out.putFloat((float) resolvedLight);
             out.putFloat(0.0f);
-            out.putFloat(0.0f);
-            out.putFloat(0.0f);
+            out.putFloat(glowing ? 1.0f : 0.0f);
+            out.putFloat(glowing ? 1.0f : 0.0f);
         }
 
         out.flip();
         return true;
+    }
+
+    public static boolean isBoneGlowing(GeoModel.BakedBone bone, int boneIndex, float[] stateBuffer) {
+        if (stateBuffer != null) {
+            int off = boneIndex * 4 + 3;
+            if (off >= 3 && off < stateBuffer.length) {
+                float override = stateBuffer[off];
+                if (override < 0.0f) {
+                    return false;
+                }
+                if (override >= 1.0f) {
+                    return Math.round(override) - 1 > 0;
+                }
+            }
+        }
+        return bone != null && bone.glow;
+    }
+
+    private static int resolveBonePackedLight(GeoModel.BakedBone bone, int boneIndex, float[] stateBuffer, int packedLight) {
+        if (stateBuffer != null) {
+            int off = boneIndex * 4 + 3;
+            if (off >= 3 && off < stateBuffer.length) {
+                float override = stateBuffer[off];
+                if (override < 0.0f) {
+                    return packedLight;
+                }
+                if (override >= 1.0f) {
+                    int level = Math.clamp(Math.round(override) - 1, 0, 15);
+                    if (level == 0) {
+                        return packedLight;
+                    }
+                    if (level >= 15) {
+                        return FULL_BRIGHT_LIGHT;
+                    }
+                    int block = Math.max((packedLight >>> 4) & 0xF, level);
+                    int sky = Math.max((packedLight >>> 20) & 0xF, level);
+                    return (sky << 20) | (block << 4);
+                }
+            }
+        }
+        return (bone != null && bone.glow) ? FULL_BRIGHT_LIGHT : packedLight;
     }
 
     private static void ensureBoneScratch(int boneCount) {

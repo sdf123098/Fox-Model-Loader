@@ -5,15 +5,12 @@ import com.micaftic.morpher.client.renderer.ModelPreviewRenderer;
 import com.micaftic.morpher.client.renderer.SubmitRenderContext;
 import com.micaftic.morpher.core.api.version.VersionAdapters;
 import com.micaftic.morpher.core.config.ConfigPolicies;
-import com.micaftic.morpher.core.compat.oculus.OculusCompat;
 import com.micaftic.morpher.core.gpu.Blaze3DRenderPath;
-import com.micaftic.morpher.core.gpu.GpuCapability;
 import com.micaftic.morpher.core.acceleration.AccelerationCapability;
 
 public final class RenderBackendDecision {
     public enum Backend {
         BLAZE3D_GPU,
-        GPU,
         NATIVE_SIMD,
         JAVA
     }
@@ -52,7 +49,7 @@ public final class RenderBackendDecision {
         }
         if (supportsBlaze3DPortablePath(SmGraphicsCapabilities.current(),
                         VersionAdapters.current().supportsBlaze3dGpuPipeline())
-                && Blaze3DRenderPath.isExperimentalEnabled()) {
+                && Blaze3DRenderPath.isEnabled()) {
             if (!allowDirectGpuRenderer) {
                 return nativeOrJava(nativePolicy, conservativeRenderOnly, isPreview, firstPerson, translucentTexture, compatibilityRenderer, disableGlow, "Blaze3D GPU disabled by caller");
             }
@@ -88,28 +85,20 @@ public final class RenderBackendDecision {
             if (!Blaze3DRenderPath.hasStableGraphicsApi()) {
                 return nativeOrJava(nativePolicy, conservativeRenderOnly, isPreview, firstPerson, translucentTexture, false, disableGlow, "Blaze3D GPU API unavailable");
             }
-            return new RenderBackendDecision(Backend.BLAZE3D_GPU, "experimental Blaze3D GPU path for mcBackend=" + graphicsBackend);
+            return new RenderBackendDecision(Backend.BLAZE3D_GPU, "Blaze3D GPU texel path for mcBackend=" + graphicsBackend);
         }
-        // 26.4 removed the raw OpenGL render path: GlStateManager is now a backend-internal
-        // instance and the raw buffer/program entry points no longer exist, so the OpenGL
-        // GPU backend is gone. Everything that used to fall through to it goes through
-        // Blaze3D portable, native SIMD, or the Java renderer instead.
         return nativeOrJava(nativePolicy, conservativeRenderOnly, isPreview, firstPerson, translucentTexture,
-                compatibilityRenderer, disableGlow, "raw OpenGL render path removed in 26.4");
+                compatibilityRenderer, disableGlow,
+                "Blaze3D GPU unavailable for mcBackend=" + graphicsBackend);
     }
 
     /**
      * RULE-GFX-5：按能力而非后端名字决定是否走 Blaze3D portable 路径。
      *
-     * <p>条件是「本版本提供 Blaze3D 管线」+「设备支持 portable pipeline」+「当前无法使用
-     * raw OpenGL 直绘」。最后一项保证 OpenGL 后端继续走它更快的 raw GL 快路径，而
-     * Vulkan 等没有 raw GL 的后端改走 backend-neutral 的 Blaze3D——这正是历史
-     * {@code backend == VULKAN} 判断想表达的语义，但不依赖后端名字。</p>
+     * <p>OpenGL 与 Vulkan 共用同一条 texel-buffer Blaze3D 管线，不再保留 raw OpenGL 旁路。</p>
      */
     static boolean supportsBlaze3DPortablePath(SmGraphicsCapabilities capabilities, boolean blaze3dVersionSupported) {
-        return blaze3dVersionSupported
-                && capabilities.supportsPortablePipeline()
-                && !capabilities.supportsRawOpenGl();
+        return blaze3dVersionSupported && capabilities.supportsPortablePipeline();
     }
 
     private static RenderBackendDecision nativeOrJava(
