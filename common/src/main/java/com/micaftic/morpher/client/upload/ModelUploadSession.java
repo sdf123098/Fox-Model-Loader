@@ -74,6 +74,9 @@ public final class ModelUploadSession {
         if (kind == ImportKind.ZIP && !isZipFile(data)) {
             return Component.translatable("gui.foxmodelloader.import.error.invalid_zip");
         }
+        if (kind == ImportKind.MXC && !isMxcFile(data)) {
+            return Component.translatable("gui.foxmodelloader.import.error.invalid_ysm");
+        }
         ModelUploadSession session = new ModelUploadSession(modelId, fileName, data, syncSelectionOnComplete);
         instance = session;
         notifyListeners();
@@ -192,6 +195,13 @@ public final class ModelUploadSession {
 
     private static boolean isYsmFile(byte[] data) {
         return LegacyCompatModelFormat.detectCryptoVersion(data) != -1;
+    }
+
+    private static boolean isMxcFile(byte[] data) {
+        return data != null && data.length >= 10
+                && data[0] == (byte) 0xEF && data[1] == (byte) 0xBB && data[2] == (byte) 0xBF
+                && data[3] == 'Y' && data[4] == 'S' && data[5] == 'G' && data[6] == 'P' && data[7] == '2'
+                && data[8] == '\n' && data[9] == '\n';
     }
 
     private static boolean isZipFile(byte[] data) {
@@ -329,6 +339,7 @@ public final class ModelUploadSession {
 
     private enum ImportKind {
         YSM,
+        MXC,
         ZIP,
         BBMODEL,
         UNKNOWN;
@@ -340,6 +351,9 @@ public final class ModelUploadSession {
             String lower = fileName.toLowerCase(java.util.Locale.ROOT);
             if (lower.endsWith(".ysm")) {
                 return YSM;
+            }
+            if (lower.endsWith(".mxc")) {
+                return MXC;
             }
             if (lower.endsWith(".zip")) {
                 return ZIP;

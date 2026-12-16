@@ -49,7 +49,7 @@ public final class LocalModelCatalog {
     /** 本地模型文件大小上限（与原 ClientModelManager 常量一致）。 */
     public static final long DEFAULT_MAX_FILE_BYTES = 512L * 1024L * 1024L;
 
-    private static final String[] IMPORT_EXTENSIONS = {".ysm", ".zip", ".bbmodel", ".gltf", ".glb"};
+    private static final String[] IMPORT_EXTENSIONS = {".ysm", ".mxc", ".zip", ".bbmodel", ".gltf", ".glb"};
 
     private final long maxFileBytes;
 
@@ -153,8 +153,8 @@ public final class LocalModelCatalog {
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
                 String fileName = file.getFileName() == null ? "" : file.getFileName().toString();
                 String lower = fileName.toLowerCase(Locale.ROOT);
-                if (!lower.endsWith(".ysm") && !lower.endsWith(".zip") && !lower.endsWith(".bbmodel")
-                        && !lower.endsWith(".gltf") && !lower.endsWith(".glb")) {
+                if (!lower.endsWith(".ysm") && !lower.endsWith(".mxc") && !lower.endsWith(".zip")
+                        && !lower.endsWith(".bbmodel") && !lower.endsWith(".gltf") && !lower.endsWith(".glb")) {
                     return FileVisitResult.CONTINUE;
                 }
                 if (attrs.size() > maxFileBytes) {

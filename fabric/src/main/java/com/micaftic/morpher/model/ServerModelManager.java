@@ -665,6 +665,7 @@ public final class ServerModelManager {
         }
         return switch (importKind) {
             case YSM -> parseBinaryModel(raw, source);
+            case MXC -> throw new IllegalArgumentException("YSM 3.0 .mxc import requires foxmodelloader.core.mxc=true: " + source);
             case ZIP -> parseArchiveModel(raw, source);
             case BBMODEL -> parseBbModelImport(raw, source);
             case GLTF, GLB -> throw new IllegalArgumentException("glTF uploads are client-local only for now: " + source);
