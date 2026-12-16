@@ -91,6 +91,15 @@ public final class ModelStoragePaths {
         return cache().resolve(".bbmodel_import_cache_identity");
     }
 
+    /** Core 1.4+ compiled artifact cache directory, kept distinct from legacy server/client sync caches. */
+    public static Path cacheCoreCompiled() {
+        return cache().resolve("core_compiled");
+    }
+
+    public static Path cacheCoreIdentityFile() {
+        return cache().resolve(".core_compiled_cache_identity");
+    }
+
     /** 缓存版本标记文件（mod 版本变化时据此清空缓存重建）。 */
     public static Path cacheVersionFile() {
         return cache().resolve("version.txt");
@@ -126,6 +135,34 @@ public final class ModelStoragePaths {
             com.micaftic.morpher.YesSteveModel.LOGGER.info("[SM] Cache reset on mod version change: {}", expected);
         } catch (java.io.IOException e) {
             com.micaftic.morpher.YesSteveModel.LOGGER.warn("[SM] Failed to reset cache on version change", e);
+        }
+    }
+
+    /** Invalidates only the Core compiled cache when Core/adapter versions change, keeping wire caches intact. */
+    public static void checkCoreCompiledCacheVersionAndReset() {
+        Path compiledDir = cacheCoreCompiled();
+        Path identityFile = cacheCoreIdentityFile();
+        try {
+            String expected = com.micaftic.morpher.core.model.CompiledModelCacheKey.cacheNamespace();
+            boolean mismatch = !java.nio.file.Files.exists(identityFile)
+                    || !expected.equals(java.nio.file.Files.readString(identityFile, java.nio.charset.StandardCharsets.UTF_8));
+            if (!mismatch) {
+                return;
+            }
+            if (java.nio.file.Files.exists(compiledDir)) {
+                try (java.util.stream.Stream<Path> walk = java.nio.file.Files.walk(compiledDir)) {
+                    walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                        try {
+                            java.nio.file.Files.deleteIfExists(p);
+                        } catch (java.io.IOException ignored) {
+                        }
+                    });
+                }
+            }
+            java.nio.file.Files.createDirectories(compiledDir);
+            java.nio.file.Files.writeString(identityFile, expected, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            com.micaftic.morpher.YesSteveModel.LOGGER.warn("[SM] Failed to reset Core compiled cache on version change", e);
         }
     }
 
