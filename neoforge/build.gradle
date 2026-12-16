@@ -190,3 +190,5 @@ tasks.register("printRepositories") {
         }
     }
 }
+
+apply from: rootProject.file('gradle/spm-core-host.gradle')

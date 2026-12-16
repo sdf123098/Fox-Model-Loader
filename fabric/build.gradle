@@ -146,3 +146,5 @@ tasks.named('jar', Jar) {
         }
     }
 }
+
+apply from: rootProject.file('gradle/spm-core-host.gradle')
