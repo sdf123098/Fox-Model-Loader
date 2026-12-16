@@ -3,6 +3,9 @@ package com.micaftic.morpher.client.animation;
 import com.micaftic.morpher.capability.PlayerCapability;
 import com.micaftic.morpher.client.entity.IPreviewAnimatable;
 import com.micaftic.morpher.core.compat.parcool.ParcoolCompat;
+import com.micaftic.morpher.core.model.AnimationRuntimePort;
+import com.micaftic.morpher.core.model.CoreMigrationMode;
+import com.micaftic.morpher.spmcore.SpmCoreHostRuntime;
 import com.micaftic.morpher.geckolib3.core.AnimatableEntity;
 import com.micaftic.morpher.geckolib3.core.EntityFrameStateTracker;
 import com.micaftic.morpher.geckolib3.core.event.predicate.AnimationEvent;
@@ -110,6 +113,44 @@ public final class ControllerActionResolver {
 
     /** 快照 → 状态映射（纯函数；RIDE 最先压制其余状态，与历史"骑乘即无动作"优先级一致）。 */
     public static PlayerActionState resolveState(PlayerActionSnapshot state) {
+        CoreMigrationMode mode = CoreMigrationMode.animationMode();
+        if (mode == CoreMigrationMode.LEGACY) {
+            return resolveStateLegacy(state);
+        }
+        String coreName = SpmCoreHostRuntime.animationPort().resolveLocomotionActionName(toPortSnapshot(state));
+        PlayerActionState coreState = PlayerActionState.fromName(coreName);
+        if (mode == CoreMigrationMode.CORE) {
+            return coreState;
+        }
+        PlayerActionState legacyState = resolveStateLegacy(state);
+        if (legacyState != coreState) {
+            SpmCoreHostRuntime.animationPort().recordActionMismatch(legacyState.animationName(), coreState.animationName());
+        }
+        return legacyState;
+    }
+
+    private static AnimationRuntimePort.ActionSnapshotInput toPortSnapshot(PlayerActionSnapshot state) {
+        return new AnimationRuntimePort.ActionSnapshotInput(
+                state.deadOrDying(),
+                state.riptide(),
+                state.sleeping(),
+                state.swimming(),
+                state.swimmingPose(),
+                state.onClimbable(),
+                state.flying(),
+                state.elytraFlying(),
+                state.inWater(),
+                state.onGround(),
+                state.crouching(),
+                state.sprinting(),
+                state.attacked(),
+                state.moving(),
+                state.verticalSpeed(),
+                state.riding()
+        );
+    }
+
+    private static PlayerActionState resolveStateLegacy(PlayerActionSnapshot state) {
         if (state.riding()) {
             return PlayerActionState.RIDE;
         }
