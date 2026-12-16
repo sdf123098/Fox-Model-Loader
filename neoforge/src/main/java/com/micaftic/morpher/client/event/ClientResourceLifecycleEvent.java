@@ -4,7 +4,6 @@ import com.micaftic.morpher.audio.AudioStreamCache;
 import com.micaftic.morpher.client.ClientModelManager;
 import com.micaftic.morpher.core.gpu.BlurStack;
 import com.micaftic.morpher.core.architectury.event.events.client.ClientPlayerEvent;
-import com.micaftic.morpher.core.gpu.GpuRenderPath;
 import com.micaftic.morpher.capability.ProjectileCapability;
 import com.micaftic.morpher.capability.VehicleCapability;
 import com.micaftic.morpher.capability.client.PlayerCapabilityClientStore;
@@ -30,7 +29,6 @@ public final class ClientResourceLifecycleEvent {
     }
 
     private static void cleanup(String reason) {
-        GpuRenderPath.disposeAllMeshes(reason);
         AudioStreamCache.clearAll(reason);
         BlurStack.disposeAll(reason);
         PlayerCapabilityClientStore.clear();

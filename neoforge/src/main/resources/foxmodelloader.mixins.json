@@ -8,6 +8,9 @@
     "defaultRequire": 1
   },
   "client": [
+    "client.VulkanFeatureRendererMixin",
+    "client.RenderSystemGlobalsMixin",
+    "client.GameRendererMixin",
     "client.GpuDeviceAccessor", "client.LevelRendererAccessor", "client.ArrowEntityAccessor",
     "client.CameraAccessor",
     "client.MinecraftAccessor",
