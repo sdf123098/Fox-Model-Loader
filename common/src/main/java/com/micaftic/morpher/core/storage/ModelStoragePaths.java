@@ -38,6 +38,11 @@ public final class ModelStoragePaths {
     /** 生产初始化：注入配置根目录（config 目录下的 foxmodelloader 文件夹）。 */
     public static void init(Path rootFolder) {
         root = rootFolder;
+        if (rootFolder != null) {
+            com.micaftic.morpher.core.model.ModelFormatRouter.registerCorePort(
+                    com.micaftic.morpher.spmcore.SpmCoreHostRuntime.importPort());
+            checkCoreCompiledCacheVersionAndReset();
+        }
     }
 
     /** 根目录（config/foxmodelloader）。测试可用 {@link #withRoot(Path)} 覆盖。 */

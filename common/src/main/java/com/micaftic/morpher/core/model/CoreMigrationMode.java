@@ -16,20 +16,23 @@ public enum CoreMigrationMode {
     public static final String MXC_ENABLED_PROPERTY = "foxmodelloader.core.mxc";
 
     public static CoreMigrationMode importMode() {
-        return modeFor(IMPORT_MODE_PROPERTY, LEGACY);
+        return modeFor(IMPORT_MODE_PROPERTY, CORE);
     }
 
     public static CoreMigrationMode animationMode() {
-        return modeFor(ANIMATION_MODE_PROPERTY, LEGACY);
+        return modeFor(ANIMATION_MODE_PROPERTY, CORE);
     }
 
     public static CoreMigrationMode renderPoseMode() {
-        return modeFor(RENDER_POSE_MODE_PROPERTY, LEGACY);
+        return modeFor(RENDER_POSE_MODE_PROPERTY, CORE);
     }
 
     public static boolean isMxcEnabled() {
         String configured = System.getProperty(MXC_ENABLED_PROPERTY);
-        return configured != null && Boolean.parseBoolean(configured.trim());
+        if (configured == null || configured.isBlank()) {
+            return true;
+        }
+        return Boolean.parseBoolean(configured.trim());
     }
 
     public static CoreMigrationMode modeFor(String property, CoreMigrationMode fallback) {
