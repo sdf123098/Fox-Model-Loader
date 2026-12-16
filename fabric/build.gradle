@@ -120,3 +120,5 @@ tasks.named('jar', Jar) {
     doLast {
     }
 }
+
+apply from: rootProject.file('gradle/spm-core-host.gradle')
