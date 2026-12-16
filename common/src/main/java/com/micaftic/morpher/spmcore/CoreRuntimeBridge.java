@@ -134,6 +134,7 @@ public final class CoreRuntimeBridge implements AnimationRuntimePort {
                 .moving(snapshot.moving())
                 .verticalSpeed(snapshot.verticalSpeed())
                 .riding(snapshot.riding())
+                .airborneJumpLatched(!snapshot.onGround() && !snapshot.inWater())
                 .build();
         LocomotionState state = LocomotionStateResolver.resolveState(coreSnapshot);
         if (state == null || state == LocomotionState.NONE) {
