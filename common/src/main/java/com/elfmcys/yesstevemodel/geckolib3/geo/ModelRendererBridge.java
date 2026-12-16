@@ -19,9 +19,12 @@ import com.micaftic.morpher.core.compat.optifine.OptiFineDetector;
 import com.micaftic.morpher.core.gpu.GpuCapability;
 import com.micaftic.morpher.core.gpu.GpuRenderPath;
 import com.micaftic.morpher.core.acceleration.AccelerationCapability;
+import com.micaftic.morpher.core.model.CoreMigrationMode;
+import com.micaftic.morpher.core.model.PoseEvaluationPort;
 import com.micaftic.morpher.core.vector.JdkVectorModelMath;
 import com.micaftic.morpher.core.vector.VectorApiCapability;
 import com.micaftic.morpher.core.render.RenderBackend;
+import com.micaftic.morpher.spmcore.SpmCoreHostRuntime;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -227,15 +230,23 @@ public class ModelRendererBridge {
         boolean javaVectorRequested = ConfigPolicies.graphics().experimentalJavaVectorRenderer();
         VectorApiCapability.warnIfRequested(javaVectorRequested);
         boolean useJavaVector = javaVectorRequested && VectorApiCapability.isAvailable();
-        int[] boneOrder = mesh.bakedBoneOrder;
-        if (boneOrder != null && boneOrder.length == boneCount) {
-            for (int orderIndex = 0; orderIndex < boneCount; orderIndex++) {
-                calculateBoneMatrixLinear(boneOrder[orderIndex], mesh.bakedBones, boneParams, boneLocalTransforms, boneVisible, identityMat, stateBuffer);
-            }
+        CoreMigrationMode poseMode = CoreMigrationMode.renderPoseMode();
+        if (poseMode == CoreMigrationMode.CORE && evaluateWithCorePose(mesh, boneParams, boneLocalTransforms, boneVisible, stateBuffer)) {
+            // Core BoneEvaluator populated boneLocalTransforms & boneVisible directly
         } else {
-            Arrays.fill(boneComputed, 0, boneCount, false);
-            for (int i = 0; i < boneCount; i++) {
-                calculateBoneMatrix(i, mesh.bakedBones, boneParams, boneLocalTransforms, boneVisible, boneComputed, identityMat, stateBuffer);
+            int[] boneOrder = mesh.bakedBoneOrder;
+            if (boneOrder != null && boneOrder.length == boneCount) {
+                for (int orderIndex = 0; orderIndex < boneCount; orderIndex++) {
+                    calculateBoneMatrixLinear(boneOrder[orderIndex], mesh.bakedBones, boneParams, boneLocalTransforms, boneVisible, identityMat, stateBuffer);
+                }
+            } else {
+                Arrays.fill(boneComputed, 0, boneCount, false);
+                for (int i = 0; i < boneCount; i++) {
+                    calculateBoneMatrix(i, mesh.bakedBones, boneParams, boneLocalTransforms, boneVisible, boneComputed, identityMat, stateBuffer);
+                }
+            }
+            if (poseMode == CoreMigrationMode.SHADOW) {
+                auditCoreShadowPose(mesh.bakedBones, boneParams, boneLocalTransforms, stateBuffer);
             }
         }
 
@@ -553,5 +564,81 @@ public class ModelRendererBridge {
             }
             return allBoneRenderOrder;
         }
+    }
+
+    private static boolean evaluateWithCorePose(
+            GeoModel mesh,
+            float[] boneParams,
+            Matrix4f[] boneLocalTransforms,
+            boolean[] boneVisible,
+            float[] stateBuffer
+    ) {
+        PoseEvaluationPort.EvaluatedPose pose = evaluateCorePoseInternal(mesh.bakedBones, boneParams, stateBuffer);
+        if (!pose.success()) {
+            return false;
+        }
+        float[] transforms = pose.localTransforms16();
+        boolean[] visible = pose.visible();
+        int boneCount = pose.boneCount();
+        for (int i = 0; i < boneCount; i++) {
+            if (boneLocalTransforms[i] == null) {
+                boneLocalTransforms[i] = new Matrix4f();
+            }
+            boneLocalTransforms[i].set(transforms, i * 16);
+            boneVisible[i] = visible[i];
+        }
+        SpmCoreHostRuntime.posePort().applyLocatorStateBuffer(pose, boneParams, stateBuffer);
+        return true;
+    }
+
+    private static void auditCoreShadowPose(
+            java.util.List<GeoModel.BakedBone> bones,
+            float[] boneParams,
+            Matrix4f[] boneLocalTransforms,
+            float[] stateBuffer
+    ) {
+        PoseEvaluationPort.EvaluatedPose pose = evaluateCorePoseInternal(bones, boneParams, stateBuffer);
+        if (!pose.success()) {
+            return;
+        }
+        float[] transforms = pose.localTransforms16();
+        float[] matScratch = new float[16];
+        for (int i = 0; i < pose.boneCount(); i++) {
+            if (boneLocalTransforms[i] == null) {
+                continue;
+            }
+            boneLocalTransforms[i].get(matScratch);
+            float maxDelta = 0.0f;
+            int off = i * 16;
+            for (int j = 0; j < 16; j++) {
+                maxDelta = Math.max(maxDelta, Math.abs(matScratch[j] - transforms[off + j]));
+            }
+            if (maxDelta > 1.0e-3f) {
+                SpmCoreHostRuntime.posePort().recordShadowDiff("gl1.21.1", i, maxDelta);
+            }
+        }
+    }
+
+    private static PoseEvaluationPort.EvaluatedPose evaluateCorePoseInternal(
+            java.util.List<GeoModel.BakedBone> bones,
+            float[] boneParams,
+            float[] stateBuffer
+    ) {
+        int boneCount = bones.size();
+        java.util.List<String> names = new java.util.ArrayList<>(boneCount);
+        int[] parents = new int[boneCount];
+        float[] pivots = new float[boneCount * 3];
+        boolean[] glow = new boolean[boneCount];
+        for (int i = 0; i < boneCount; i++) {
+            GeoModel.BakedBone bone = bones.get(i);
+            names.add(bone.name);
+            parents[i] = bone.parentIdx;
+            pivots[i * 3] = bone.pivotX;
+            pivots[i * 3 + 1] = bone.pivotY;
+            pivots[i * 3 + 2] = bone.pivotZ;
+            glow[i] = bone.glow;
+        }
+        return SpmCoreHostRuntime.posePort().evaluateBonePose(
+                names, parents, pivots, boneParams, stateBuffer, glow, boneCount);
     }
 }
