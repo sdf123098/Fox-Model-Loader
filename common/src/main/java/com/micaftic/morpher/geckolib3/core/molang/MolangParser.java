@@ -2,12 +2,15 @@ package com.micaftic.morpher.geckolib3.core.molang;
 
 import com.micaftic.morpher.YesSteveModel;
 import com.micaftic.morpher.client.renderer.AnimationDebugOverlay;
+import com.micaftic.morpher.core.model.AnimationRuntimePort;
+import com.micaftic.morpher.core.model.CoreMigrationMode;
 import com.micaftic.morpher.geckolib3.core.molang.binding.PrimaryBinding;
 import com.micaftic.morpher.geckolib3.core.molang.value.IValue;
 import com.micaftic.morpher.geckolib3.core.molang.value.FloatValue;
 import com.micaftic.morpher.geckolib3.core.molang.value.MolangValue;
 import com.micaftic.morpher.molang.MolangEngine;
 import com.micaftic.morpher.molang.parser.ParseException;
+import com.micaftic.morpher.spmcore.SpmCoreHostRuntime;
 import com.micaftic.morpher.util.log.ChatLogger;
 import net.minecraft.network.chat.Component;
 
@@ -107,6 +110,40 @@ public class MolangParser {
         }
 
         return resultBuilder.toString();
+    }
+
+    public AnimationRuntimePort.MolangEvalResult evaluateScalarWithGate(
+            String molangExpression,
+            boolean isScript,
+            Map<String, Double> queries,
+            Map<String, Double> variables
+    ) {
+        if (CoreMigrationMode.animationMode() == CoreMigrationMode.LEGACY) {
+            try {
+                IValue value = parseExpressionUnsafe(molangExpression, isScript);
+                return new AnimationRuntimePort.MolangEvalResult(
+                        true,
+                        value.evalAsFloat(com.micaftic.morpher.molang.runtime.ExpressionEvaluator.evaluator()),
+                        variables == null ? Map.of() : variables,
+                        "");
+            } catch (Exception e) {
+                return new AnimationRuntimePort.MolangEvalResult(false, 0.0d, Map.of(), e.getMessage());
+            }
+        }
+        AnimationRuntimePort.MolangEvalResult core = SpmCoreHostRuntime.animationPort()
+                .evaluateMolang(molangExpression, isScript, queries, variables);
+        if (CoreMigrationMode.animationMode() == CoreMigrationMode.SHADOW) {
+            try {
+                IValue legacy = parseExpressionUnsafe(molangExpression, isScript);
+                double legacyVal = legacy.evalAsFloat(com.micaftic.morpher.molang.runtime.ExpressionEvaluator.evaluator());
+                SpmCoreHostRuntime.animationPort().verifyMolangShadowMatch(
+                        molangExpression, isScript, legacyVal, queries, variables);
+                return new AnimationRuntimePort.MolangEvalResult(true, legacyVal, variables == null ? Map.of() : variables, "");
+            } catch (Exception ignored) {
+                return core;
+            }
+        }
+        return core;
     }
 
     public IValue toFloatValue(double d) {

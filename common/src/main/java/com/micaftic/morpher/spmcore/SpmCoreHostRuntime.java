@@ -1,5 +1,6 @@
 package com.micaftic.morpher.spmcore;
 
+import com.micaftic.morpher.core.model.AnimationRuntimePort;
 import com.micaftic.morpher.core.model.ModelImportPort;
 import dev.spm.core.api.FormatHint;
 import dev.spm.core.api.ModelSourceKind;
@@ -22,6 +23,11 @@ public final class SpmCoreHostRuntime {
     /** Returns the Core-backed {@link ModelImportPort} without exposing {@code dev.spm.core.*}. */
     public static ModelImportPort importPort() {
         return CoreImportFacade.INSTANCE;
+    }
+
+    /** Returns the Core-backed {@link AnimationRuntimePort} without exposing {@code dev.spm.core.*}. */
+    public static AnimationRuntimePort animationPort() {
+        return CoreRuntimeBridge.INSTANCE;
     }
 
     /** Verifies that the pinned Core 1.4.0 API, parser, and MXC format modules are linked. */
