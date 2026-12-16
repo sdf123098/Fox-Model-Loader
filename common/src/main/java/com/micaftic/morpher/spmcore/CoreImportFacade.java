@@ -109,15 +109,20 @@ public final class CoreImportFacade implements ModelImportPort {
      * via Core under {@code CORE}, returning {@code null} when legacy handling should run.
      */
     public static RawYsmModel tryImportNonYsmWithGate(byte[] payload, String sourceName) throws IOException {
+        boolean isMxc = (sourceName != null && sourceName.toLowerCase(Locale.ROOT).endsWith(".mxc"))
+                || dev.spm.core.format.mxc.AssetContainerReader.looksLikeMxc(payload, payload == null ? 0 : payload.length);
+        if (isMxc) {
+            if (!CoreMigrationMode.isMxcEnabled()) {
+                return null;
+            }
+            return INSTANCE.importToRawYsmModel(payload, sourceName, null);
+        }
         ModelFormatRouter.ProbeComparison cmp = ModelFormatRouter.probeWithGate(payload, sourceName, INSTANCE);
         if (cmp.mode() != CoreMigrationMode.CORE) {
             return null;
         }
         String route = cmp.effective().route();
         if ("YSM_NATIVE".equals(route) || "GLTF".equals(route)) {
-            return null;
-        }
-        if ("YSM_V3_CONTAINER".equals(cmp.effective().formatKind()) && !CoreMigrationMode.isMxcEnabled()) {
             return null;
         }
         if ("UNKNOWN".equals(route) || "UNSUPPORTED".equals(route)) {
@@ -155,6 +160,10 @@ public final class CoreImportFacade implements ModelImportPort {
             BbmodelAnimationLibrary anims = session.animationLibrary();
             if (anims != null && anims.clipCount() > 0) {
                 raw.mainEntity.animationFiles.put("animation-main", projectAnimations(doc, anims));
+            }
+            if (kind == ModelSourceKind.YSM_V3_CONTAINER) {
+                List<String> mxcDiagnostics = new ArrayList<>(session.diagnostics());
+                CoreMxcAdapter.bindContainerAssets(payload, doc.identity(), raw, mxcDiagnostics);
             }
 
             ImportedHumanoidNormalizer.applyImportedPlayerDefaults(raw);
