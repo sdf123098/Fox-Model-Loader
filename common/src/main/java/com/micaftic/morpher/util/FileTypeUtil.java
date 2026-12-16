@@ -19,7 +19,7 @@ public final class FileTypeUtil {
 
     public static final String DEFAULT_TEXTURE = "default";
 
-    private static final Set<String> ARCHIVE_EXTENSIONS = Sets.newHashSet(".zip", ".ysm", ".bbmodel");
+    private static final Set<String> ARCHIVE_EXTENSIONS = Sets.newHashSet(".zip", ".ysm", ".mxc", ".bbmodel");
 
     public static int parseHexId(String str) {
         return Integer.parseUnsignedInt(str.substring(0, 8), 16);
