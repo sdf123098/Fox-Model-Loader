@@ -14,7 +14,7 @@ import com.micaftic.morpher.client.model.ModelAssembly;
 import com.micaftic.morpher.client.model.ModelAssemblyFactory;
 import com.micaftic.morpher.legacy.compat.LegacyCompatState;
 import com.micaftic.morpher.legacy.compat.LegacyCompatClient;
-import com.micaftic.morpher.core.gpu.GpuRenderPath;
+import com.micaftic.morpher.core.gpu.Blaze3DRenderPath;
 import com.micaftic.morpher.core.model.ModelRef;
 import com.micaftic.morpher.core.model.ModelSourceType;
 import com.micaftic.morpher.core.model.ModelRetention;
@@ -1802,7 +1802,7 @@ private static RawYsmModel parseBbModelImport(byte[] data, String source) throws
         updateModelLoadingMode();
         drainDeferredAssemblyReleases();
         // R10.2：孤儿 GPU mesh 兜底回收（owner 弱引用失效/异常替换路径残留），渲染线程执行。
-        GpuRenderPath.sweepOrphanedMeshes("periodic trim");
+        Blaze3DRenderPath.sweepOrphanedMeshes("periodic trim");
         long checkNow = System.currentTimeMillis();
         if (checkNow - lastModelTrimMillis < 1_000L) {
             return;

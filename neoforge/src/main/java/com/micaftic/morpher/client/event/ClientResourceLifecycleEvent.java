@@ -7,7 +7,7 @@ import com.micaftic.morpher.capability.VehicleCapability;
 import com.micaftic.morpher.capability.client.PlayerCapabilityClientStore;
 import com.micaftic.morpher.core.gpu.BlurStack;
 import com.micaftic.morpher.core.architectury.event.events.client.ClientPlayerEvent;
-import com.micaftic.morpher.core.gpu.GpuRenderPath;
+import com.micaftic.morpher.core.gpu.Blaze3DRenderPath;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
 
@@ -31,7 +31,7 @@ public final class ClientResourceLifecycleEvent {
     }
 
     private static void cleanup(String reason) {
-        GpuRenderPath.disposeAllMeshes(reason);
+        Blaze3DRenderPath.disposeAllMeshes(reason);
         AudioStreamCache.clearAll(reason);
         BlurStack.disposeAll(reason);
         PlayerCapabilityClientStore.clear();

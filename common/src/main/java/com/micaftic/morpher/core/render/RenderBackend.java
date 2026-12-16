@@ -50,7 +50,8 @@ public interface RenderBackend {
             boolean disableGlow,
             boolean isPreview,
             boolean isCompatMode,
-            BoneRenderPass pass
+            BoneRenderPass pass,
+            boolean outline
     ) {
     }
 }

@@ -109,6 +109,7 @@ public final class GeometryBaker {
                     }
 
                     GeoModel.BakedQuad bq = new GeoModel.BakedQuad();
+                    bq.translucent = scanner == null || scanner.lastFaceHadColoredTranslucent();
                     bq.setNormal(rf.normal[0], rf.normal[1], rf.normal[2]);
                     for (int i = 0; i < 4; i++) {
                         float px = rf.positions[i][0];

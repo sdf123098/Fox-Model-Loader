@@ -60,12 +60,13 @@ public interface IGeoRenderer<T extends AnimatableEntity<?>> {
                     ? ModelRendererBridge.BoneRenderPass.NON_GLOW
                     : ModelRendererBridge.BoneRenderPass.ALL;
             MODEL_RENDER_DEBUG.logSubmit("submit", animatable, model, renderType, textureLocation, i, i2, previewMode, extraPlayerMode, worldRenderMode, collector);
+            boolean outline = renderType != null && renderType.isOutline();
             collector.submitCustomGeometry(poseStack, renderType, (pose, buffer) ->
-                    renderSubmittedGeometry(collector, buffer, pose, model, boneParams, absPivotData, i, i2, i3, f2, f3, f4, f5, textureLocation, previewMode, extraPlayerMode, worldRenderMode, allowDirectGpuRenderer, basePass));
+                    renderSubmittedGeometry(collector, buffer, pose, model, boneParams, absPivotData, i, i2, i3, f2, f3, f4, f5, textureLocation, previewMode, extraPlayerMode, worldRenderMode, allowDirectGpuRenderer, basePass, outline));
             if (splitEmissiveBones) {
                 RenderType emissiveType = RenderTypes.entityTranslucentEmissive(textureLocation);
                 collector.submitCustomGeometry(poseStack, emissiveType, (pose, buffer) ->
-                        renderSubmittedGeometry(collector, buffer, pose, model, boneParams, absPivotData, i, i2, i3, f2, f3, f4, f5, textureLocation, previewMode, extraPlayerMode, worldRenderMode, false, ModelRendererBridge.BoneRenderPass.GLOW));
+                        renderSubmittedGeometry(collector, buffer, pose, model, boneParams, absPivotData, i, i2, i3, f2, f3, f4, f5, textureLocation, previewMode, extraPlayerMode, worldRenderMode, false, ModelRendererBridge.BoneRenderPass.GLOW, false));
             }
             setCurrentModelRenderCycle(EModelRenderCycle.REPEATED);
             return;
@@ -96,7 +97,7 @@ public interface IGeoRenderer<T extends AnimatableEntity<?>> {
             int packedLight, int packedOverlay, float red, float green, float blue, float alpha,
             Identifier textureLocation, boolean previewMode, boolean extraPlayerMode,
             boolean worldRenderMode, boolean allowDirectGpuRenderer,
-            ModelRendererBridge.BoneRenderPass boneRenderPass) {
+            ModelRendererBridge.BoneRenderPass boneRenderPass, boolean outline) {
         SubmitNodeCollector previousSubmitContext = SubmitRenderContext.get();
         SubmitRenderContext.set(collector);
         boolean previousPreviewMode = ModelPreviewRenderer.isPreview();
@@ -108,7 +109,7 @@ public interface IGeoRenderer<T extends AnimatableEntity<?>> {
         try {
             ModelRendererBridge.renderMeshPass(buffer, pose, model.getGeoModel(), matrixData,
                     absPivotData, textureIndex, 0, packedLight, packedOverlay, red, green, blue,
-                    alpha, textureLocation, allowDirectGpuRenderer, boneRenderPass);
+                    alpha, textureLocation, allowDirectGpuRenderer, boneRenderPass, outline);
         } finally {
             ModelPreviewRenderer.setWorldRenderMode(previousWorldRenderMode);
             ModelPreviewRenderer.setExtraPlayerMode(previousExtraPlayerMode);

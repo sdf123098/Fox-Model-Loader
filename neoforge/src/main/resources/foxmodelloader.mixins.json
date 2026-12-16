@@ -23,7 +23,8 @@
     "client.ScreenAccessor",
     "client.ThrowableItemProjectileAccessor",
     "client.WingsLayerMixin",
-    "client.WorldRendererMixin"
+    "client.WorldRendererMixin",
+    "client.FeatureRenderDispatcherMixin"
   ],
   "mixins": [
     "AbstractArrowEntityMixin",
