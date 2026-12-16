@@ -2,6 +2,7 @@ package com.micaftic.morpher.mixin.client;
 
 import com.micaftic.morpher.client.renderer.ModelPreviewRenderer;
 import com.micaftic.morpher.client.renderer.MultiBufferSource;
+import com.micaftic.morpher.core.gpu.VulkanBoneArena;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.pip.GuiEntityRenderer;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GuiEntityRendererMixin {
     @Inject(method = "renderToTexture(Lnet/minecraft/client/renderer/state/gui/pip/GuiEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V", at = @At("HEAD"), cancellable = true)
     private void ysm$renderQueuedPreview(GuiEntityRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CallbackInfo ci) {
+        VulkanBoneArena.beginPreviewFrame();
         ModelPreviewRenderer.setPreviewMode(true);
         poseStack.pushPose();
         Vector3fc translation = state.translation();
@@ -29,6 +31,7 @@ public abstract class GuiEntityRendererMixin {
         }
         if (ModelPreviewRenderer.renderQueuedGuiPreview(state.renderState(), poseStack, submitNodeStorage, MultiBufferSource.submit(submitNodeStorage, poseStack))) {
             poseStack.popPose();
+            VulkanBoneArena.endPreviewFrame();
             ModelPreviewRenderer.setPreviewMode(false);
             ci.cancel();
             return;
@@ -38,6 +41,7 @@ public abstract class GuiEntityRendererMixin {
 
     @Inject(method = "renderToTexture(Lnet/minecraft/client/renderer/state/gui/pip/GuiEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V", at = @At("RETURN"))
     private void ysm$clearGuiPreviewMode(GuiEntityRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CallbackInfo ci) {
+        VulkanBoneArena.endPreviewFrame();
         ModelPreviewRenderer.setPreviewMode(false);
     }
 }

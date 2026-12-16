@@ -96,6 +96,18 @@ public class GeoModel {
 
     public List<BakedBone> bakedBones;
 
+    public boolean hasGlowBones() {
+        if (this.bakedBones == null) {
+            return false;
+        }
+        for (int i = 0, n = this.bakedBones.size(); i < n; i++) {
+            if (this.bakedBones.get(i).glow) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public int[] bakedBoneOrder = new int[0];
     public int[] bakedBoneRenderOrderAll = new int[0];
     public int[] bakedBoneRenderOrderLeftArm = new int[0];
@@ -126,6 +138,7 @@ public class GeoModel {
         public final float[] packedPositions = new float[12];
         public final float[] packedUvs = new float[8];
         public float normalX, normalY, normalZ;
+        public boolean translucent;
 
         public void setNormal(float x, float y, float z) {
             this.normalX = x;

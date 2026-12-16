@@ -168,16 +168,18 @@ dependencies {
     testImplementation "net.neoforged:neoforge:$neo_version"
     testImplementation "net.neoforged:minecraft-dependencies:$minecraft_version"
     testRuntimeOnly files(fileTree("build/moddev/artifacts") {
-        include "minecraft-patched-*.jar", "neoforge-*-merged.jar"
+        include "minecraft-patched-${minecraft_version}*.jar", "neoforge-*-merged.jar"
     })
     testCompileOnly files(fileTree("build/moddev/artifacts") {
-        include "minecraft-patched-*.jar", "neoforge-*-merged.jar"
+        include "minecraft-patched-${minecraft_version}*.jar", "neoforge-*-merged.jar"
     })
 }
 
 test {
     useJUnitPlatform()
     jvmArgs "--add-modules", "jdk.zipfs"
+    // Patched MC classes consult FMLLoader/EventBus even in plain JVM tests.
+    classpath += sourceSets.main.runtimeClasspath
 }
 
 tasks.register("printRepositories") {
