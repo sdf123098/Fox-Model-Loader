@@ -428,6 +428,7 @@ public class GeoModel {
             nativeModelHandle = 0;
         }
         freeGpuCache();
+        RenderBackends.gpu().release(this);
     }
 
     public boolean freeGpuCache() {
