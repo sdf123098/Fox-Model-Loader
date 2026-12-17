@@ -76,6 +76,10 @@ public final class TextureDecoder {
                 && data[7] == 0x0A;
     }
 
+    public static byte[] fallbackPng() {
+        return TRANSPARENT_PIXEL_PNG.clone();
+    }
+
     public static byte[] encodeToPng(BufferedImage img, byte[] fallbackData) {
         if (img != null) {
             try {

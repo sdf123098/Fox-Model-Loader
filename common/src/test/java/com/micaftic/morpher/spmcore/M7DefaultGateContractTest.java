@@ -53,6 +53,12 @@ class M7DefaultGateContractTest {
         var ysmCmp = ModelFormatRouter.probeWithGate(new byte[] {'Y', 'S', 'G', 'P', 1}, "hero.ysm", null);
         assertEquals("YSM_NATIVE", ysmCmp.effective().route());
 
+        byte[] ysmV3 = new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'Y', 'S', 'G', 'P', 0, 3, 0, 0, 0};
+        var ysmV3Cmp = ModelFormatRouter.probeWithGate(ysmV3, "hero_v3.ysm", null);
+        assertEquals("YSM_NATIVE", ysmV3Cmp.effective().route());
+        assertTrue(ysmV3Cmp.routeMatches());
+        assertNull(CoreImportFacade.tryImportNonYsmWithGate(ysmV3, "hero_v3.ysm"));
+
         var mxcCmp = ModelFormatRouter.probeWithGate(AssetContainerConstant.magic(), "pack.mxc", null);
         assertEquals("YSM_V3_CONTAINER", mxcCmp.effective().formatKind());
     }
