@@ -77,6 +77,16 @@ public final class VulkanModelFeatureRenderer implements FeatureRenderer<VulkanM
     }
 
     @Override public void finishExecute(FeatureFrameContext context) {
+        for (Draw draw : prepared) {
+            try {
+                draw.prepared.close();
+            } catch (Throwable ignored) {
+            }
+        }
+        prepared.clear();
+    }
+
+    @Override public void close() {
         prepared.clear();
     }
 }
