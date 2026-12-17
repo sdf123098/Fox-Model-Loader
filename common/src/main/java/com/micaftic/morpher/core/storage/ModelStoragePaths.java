@@ -92,6 +92,14 @@ public final class ModelStoragePaths {
         return cache().resolve("client");
     }
 
+    public static Path cacheLocal() {
+        return cache().resolve("local");
+    }
+
+    public static Path cacheLocalKeyFile() {
+        return cache().resolve("local_index");
+    }
+
     public static Path cacheBbmodelImportIdentityFile() {
         return cache().resolve(".bbmodel_import_cache_identity");
     }

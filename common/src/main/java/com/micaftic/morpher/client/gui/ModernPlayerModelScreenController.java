@@ -568,6 +568,30 @@ public final class ModernPlayerModelScreenController {
         return ClientModelManager.getModelContext(modelId).orElse(null);
     }
 
+    public ModelAssembly residentAssemblyOrNull(String modelId) {
+        return ClientModelManager.residentAssemblyOrNull(modelId);
+    }
+
+    public void prioritizeModelLoad(String modelId) {
+        ClientModelManager.prioritizeModelLoad(modelId);
+    }
+
+    public void requestHoverModelLoad(String modelId) {
+        ClientModelManager.requestHoverModelLoad(modelId);
+    }
+
+    public void requestWarmupModelLoad(String modelId) {
+        ClientModelManager.requestWarmupModelLoad(modelId);
+    }
+
+    public boolean canAttemptWarmup(String modelId) {
+        return ClientModelManager.canAttemptWarmup(modelId);
+    }
+
+    public boolean isAnyLocalModelLoadInFlight() {
+        return ClientModelManager.isAnyLocalModelLoadInFlight();
+    }
+
     public boolean isAuthModel(String modelId) {
         return ClientModelManager.isAuthModel(modelId);
     }
