@@ -1,7 +1,10 @@
 {
   "replace": false,
   "values": [
-    "minecraft:mace",
+    {
+      "id": "minecraft:mace",
+      "required": false
+    },
     {
       "id": "#c:tools/mace",
       "required": false

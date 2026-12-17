@@ -216,7 +216,7 @@ public final class ModelPreviewRenderer {
 
         PoseStack poseStack = new PoseStack();
         poseStack.translate(x, y, ANIMATION_PREVIEW_Z);
-        poseStack.scale(scale, scale, -scale);
+        poseStack.mulPoseMatrix(new Matrix4f().scaling(scale, scale, -scale));
         poseStack.translate(0.0d, 0.8d, 0.0d);
 
         Quaternionf rotationZ = Axis.ZP.rotationDegrees(180.0f);
@@ -309,7 +309,7 @@ public final class ModelPreviewRenderer {
     private static void renderBedPreview(float x, float y, float scale, float pitch, float yaw, MultiBufferSource.BufferSource bufferSource) {
         PoseStack poseStack = new PoseStack();
         poseStack.translate(x, y, ANIMATION_PREVIEW_Z);
-        poseStack.scale(scale, scale, -scale);
+        poseStack.mulPoseMatrix(new Matrix4f().scaling(scale, scale, -scale));
         poseStack.translate(0.0d, 0.8d, 0.0d);
         Quaternionf rotationZ = Axis.ZP.rotationDegrees(180.0f);
         rotationZ.mul(Axis.XP.rotationDegrees((-10.0f) + pitch));
@@ -322,7 +322,7 @@ public final class ModelPreviewRenderer {
     private static void renderGroundPreview(float x, float y, float scale, float pitch, float yaw, MultiBufferSource.BufferSource bufferSource) {
         PoseStack poseStack = new PoseStack();
         poseStack.translate(x, y, ANIMATION_PREVIEW_Z);
-        poseStack.scale(scale, scale, -scale);
+        poseStack.mulPoseMatrix(new Matrix4f().scaling(scale, scale, -scale));
         poseStack.translate(0.0d, 0.8d, 0.0d);
         Quaternionf rotationZ = Axis.ZP.rotationDegrees(180.0f);
         rotationZ.mul(Axis.XP.rotationDegrees((-10.0f) + pitch));
@@ -417,7 +417,7 @@ public final class ModelPreviewRenderer {
         PoseStack poseStack = new PoseStack();
         poseStack.translate(x, y, MODEL_PREVIEW_Z);
         poseStack.translate(0.0d, disablePreviewRotation ? 5.5d : 0.0d, 0.0d);
-        poseStack.scale(scale, scale, -scale);
+        poseStack.mulPoseMatrix(new Matrix4f().scaling(scale, scale, -scale));
         Quaternionf rotationZ = Axis.ZP.rotationDegrees(180.0f);
         Quaternionf rotationX = Axis.XP.rotationDegrees(disablePreviewRotation ? 0.0f : -10.0f + mouseRotation.pitch);
         rotationZ.mul(rotationX);
@@ -717,7 +717,7 @@ public final class ModelPreviewRenderer {
         try {
             RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
             poseStack.translate(x + (scale * 0.5d), y + (scale * 2.0d), 0.0d);
-            poseStack.scale(scale, scale, -scale);
+            poseStack.mulPoseMatrix(new Matrix4f().scaling(scale, scale, -scale));
 
             Quaternionf rotationZ = Axis.ZP.rotationDegrees(180.1f);
             Quaternionf rotationY = Axis.YP.rotationDegrees(yawOffset - FRONT_FACING_YAW + 180.0f);
