@@ -347,7 +347,7 @@ public final class CoreImportFacade implements ModelImportPort {
 
     private static void bindMaterials(CoreModelSession session, ModelDocument doc, RawYsmModel raw) {
         List<ModelDocument.Material> materials = doc.materials();
-        for (int i = 1; i < materials.size(); i++) {
+        for (int i = 0; i < materials.size(); i++) {
             ModelDocument.Material mat = materials.get(i);
             byte[] bytes = null;
             for (ResourceKey res : mat.resources()) {
