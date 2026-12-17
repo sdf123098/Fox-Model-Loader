@@ -144,5 +144,6 @@ local-maven/
 .architectury-transformer/
 dist/
 .gradle/
+**/.lwjgl/
 **/build/
 **/run/

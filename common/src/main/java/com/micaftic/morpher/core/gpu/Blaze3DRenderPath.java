@@ -455,6 +455,25 @@ public final class Blaze3DRenderPath {
         }
     }
 
+    public static void disposeAll() {
+        List<Blaze3DModelMesh> meshes;
+        synchronized (meshCache) {
+            if (meshCache.isEmpty()) {
+                return;
+            }
+            meshes = new java.util.ArrayList<>(meshCache.values());
+            meshCache.clear();
+        }
+        for (Blaze3DModelMesh mesh : meshes) {
+            if (mesh != null) {
+                try {
+                    mesh.close();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
     private static void drawMeshParts(RenderPass pass, Blaze3DModelMesh mesh, int renderPartMask,
             boolean translucentOnly, BoneBindings bindings, Blaze3DBoneTelemetry.DrawLedger ledger) {
         List<Blaze3DDrawPlan.DrawCommand> commands = mesh.drawCommands(renderPartMask, translucentOnly);

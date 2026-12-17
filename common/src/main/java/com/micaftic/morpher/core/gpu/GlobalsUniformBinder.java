@@ -30,4 +30,29 @@ public final class GlobalsUniformBinder {
             failing = true;
         }
     }
+
+    /** Releases the helper-owned global uniform buffer during renderer shutdown. */
+    public static void close() {
+        failing = false;
+        if (own != null) {
+            try {
+                own.close();
+            } catch (Throwable ignored) {
+            } finally {
+                own = null;
+            }
+        }
+    }
+
+    /** Drains pending OpenGL commands on the active context before RenderPearl tears down persistent buffers. */
+    public static void finishOpenGlIfActive() {
+        if (RenderSystem.isOnRenderThread()
+                && SmGraphicsBackendDetector.currentBackend() == SmGraphicsBackend.OPENGL
+                && RenderSystem.getDevice() != null) {
+            try {
+                org.lwjgl.opengl.GL11.glFinish();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
 }
