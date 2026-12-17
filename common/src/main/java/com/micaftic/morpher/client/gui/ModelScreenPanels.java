@@ -56,7 +56,8 @@ final class ModelScreenPanels {
         int y = shell.bodyTop + 6;
         int w = shell.contentW;
 
-        FoxDraw.fill(g, x, y, w, 96, FoxPalette.SURFACE_1);
+        FoxDraw.surface(g, x, y, w, 96, FoxDraw.RADIUS_PANEL, FoxPalette.SURFACE_1,
+                FoxPalette.OUTLINE);
         FoxDraw.icon(g, FoxIcon.FILE_INPUT, x + 20, y + 20, 22, FoxPalette.TEXT_SOFT);
         FoxDraw.textScaled(g, host.font(),
                 Component.translatable("gui.foxmodelloader.model_panel.import.pick"), x + 54,
@@ -130,9 +131,9 @@ final class ModelScreenPanels {
         int pillX = x + w - pillW;
         boolean hover = mouseX >= pillX && mouseX < pillX + pillW && mouseY >= y - 2
                 && mouseY < y + 16;
-        FoxDraw.fill(g, pillX, y - 2, pillW, 18,
-                hover && action != null ? FoxPalette.HOVER : FoxPalette.SURFACE_3);
-        FoxDraw.outline(g, pillX, y - 2, pillW, 18, FoxPalette.OUTLINE);
+        FoxDraw.surface(g, pillX, y - 2, pillW, 18, FoxDraw.RADIUS_CONTROL,
+                hover && action != null ? FoxPalette.HOVER : FoxPalette.SURFACE_3,
+                FoxPalette.OUTLINE);
         FoxDraw.textCentered(g, host.font(), Component.literal(
                         FoxDraw.ellipsize(host.font(), value, pillW - 12)), pillX + pillW / 2, y + 2,
                 FoxPalette.TEXT);
@@ -168,8 +169,8 @@ final class ModelScreenPanels {
         int y = shell.bodyTop + 6;
         int w = shell.contentW;
 
-        FoxDraw.fill(g, x, y, w, 26, FoxPalette.SURFACE_3);
-        FoxDraw.outline(g, x, y, w, 26, FoxPalette.OUTLINE);
+        FoxDraw.surface(g, x, y, w, 26, FoxDraw.RADIUS_CONTROL, FoxPalette.SURFACE_3,
+                FoxPalette.OUTLINE);
         if (host.categoryEditBox != null) {
             host.categoryEditBox.setX(x + 8);
             host.categoryEditBox.setY(y + 5);
@@ -187,7 +188,7 @@ final class ModelScreenPanels {
 
         int tableTop = y + 36;
         int tableH = shell.bodyBottom - tableTop - 32;
-        FoxDraw.fill(g, x, tableTop, w, 22, FoxPalette.SURFACE_2);
+        FoxDraw.roundFill(g, x, tableTop, w, 22, FoxDraw.RADIUS_CONTROL, FoxPalette.SURFACE_2);
         FoxDraw.text(g, host.font(), Component.translatable("gui.foxmodelloader.model_panel.category"),
                 x + 10, tableTop + 7, FoxPalette.TEXT_FAINT);
         FoxDraw.text(g, host.font(), Component.translatable("gui.foxmodelloader.model_panel.count"),
@@ -200,7 +201,8 @@ final class ModelScreenPanels {
         rows.addAll(host.controller.listCategories());
         int listTop = tableTop + 26;
         int rowH = 40;
-        FoxDraw.fill(g, x, listTop, w, tableH, FoxPalette.SURFACE_1);
+        FoxDraw.surface(g, x, listTop, w, tableH, FoxDraw.RADIUS_PANEL, FoxPalette.SURFACE_1,
+                FoxPalette.OUTLINE);
         int visible = Math.max(1, (tableH - 8) / rowH);
         int maxScroll = Math.max(0, rows.size() - visible);
         host.STATE.categoryScroll = Math.max(0, Math.min(maxScroll, host.STATE.categoryScroll));
@@ -210,7 +212,7 @@ final class ModelScreenPanels {
             boolean selected = category.equals(host.STATE.categoryEditText);
             boolean hover = mouseX >= x && mouseX < x + w && mouseY >= rowY
                     && mouseY < rowY + rowH - 4;
-            FoxDraw.fill(g, x, rowY, w, rowH - 4,
+            FoxDraw.roundFill(g, x, rowY, w, rowH - 4, FoxDraw.RADIUS_CARD,
                     selected ? FoxPalette.ACCENT_WASH : hover ? FoxPalette.SURFACE_3
                             : FoxPalette.SURFACE_2);
             String display = category.isBlank()
@@ -270,8 +272,8 @@ final class ModelScreenPanels {
         int x = (this.host.width - cardW) / 2;
         int y = (this.host.height - cardH) / 2;
         FoxDraw.scrim(g, this.host.width, this.host.height, 0x76000000);
-        FoxDraw.fill(g, x, y, cardW, cardH, FoxPalette.MODAL);
-        FoxDraw.outline(g, x, y, cardW, cardH, 0x22FFFFFF);
+        FoxDraw.surface(g, x, y, cardW, cardH, FoxDraw.RADIUS_SHELL, FoxPalette.MODAL,
+                0x22FFFFFF);
         FoxDraw.textScaled(g, host.font(),
                 Component.translatable("gui.foxmodelloader.model_panel.confirm_delete", count),
                 x + 20, y + 20, 1.35f, FoxPalette.TEXT);

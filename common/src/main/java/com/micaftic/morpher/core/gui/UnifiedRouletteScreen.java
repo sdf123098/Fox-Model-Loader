@@ -563,7 +563,8 @@ public class UnifiedRouletteScreen extends FoxPanelScreen {
         FoxDraw.roundFill(g, bx, by, size, size, 4,
                 enabled ? (hover ? PAGE_FILL_HOVER : PAGE_FILL) : PAGE_FILL_DISABLED);
         if (hover) {
-            FoxDraw.outline(g, bx, by, size, size, FoxPalette.ACCENT_LINE);
+            FoxDraw.roundOutline(g, bx, by, size, size, FoxDraw.RADIUS_CONTROL,
+                    FoxPalette.ACCENT_LINE);
         }
         FoxDraw.iconCentered(g, icon, bx, by, size, size, 10,
                 enabled ? (hover ? FoxPalette.ACCENT : FoxPalette.TEXT_SOFT) : FoxPalette.TEXT_FAINT);

@@ -3,7 +3,7 @@ package com.micaftic.morpher.util;
 import com.micaftic.morpher.YesSteveModel;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.architectury.platform.Platform;
+import com.micaftic.morpher.core.architectury.platform.Platform;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
 

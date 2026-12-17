@@ -1,45 +1,45 @@
 package com.micaftic.morpher.config;
 
 import com.google.common.collect.Lists;
-import net.minecraftforge.common.ForgeConfigSpec;
+import com.micaftic.morpher.core.config.YsmTomlConfigSpec;
 
 import java.util.List;
 
 public class ServerConfig {
 
-    public static ForgeConfigSpec.IntValue THREAD_COUNT;
+    public static YsmTomlConfigSpec.IntValue THREAD_COUNT;
 
-    public static ForgeConfigSpec.IntValue BANDWIDTH_LIMIT;
+    public static YsmTomlConfigSpec.IntValue BANDWIDTH_LIMIT;
 
-    public static ForgeConfigSpec.BooleanValue ENABLE_GLOBAL_BANDWIDTH_LIMIT;
+    public static YsmTomlConfigSpec.BooleanValue ENABLE_GLOBAL_BANDWIDTH_LIMIT;
 
-    public static ForgeConfigSpec.IntValue PLAYER_SYNC_TIMEOUT;
+    public static YsmTomlConfigSpec.IntValue PLAYER_SYNC_TIMEOUT;
 
-    public static ForgeConfigSpec.BooleanValue LOW_BANDWIDTH_USAGE;
+    public static YsmTomlConfigSpec.BooleanValue LOW_BANDWIDTH_USAGE;
 
-    public static ForgeConfigSpec.BooleanValue CAN_SWITCH_MODEL;
+    public static YsmTomlConfigSpec.BooleanValue CAN_SWITCH_MODEL;
 
-    public static ForgeConfigSpec.BooleanValue ALLOW_MODEL_UPLOAD;
+    public static YsmTomlConfigSpec.BooleanValue ALLOW_MODEL_UPLOAD;
 
-    public static ForgeConfigSpec.IntValue MODEL_UPLOAD_MAX_MB;
+    public static YsmTomlConfigSpec.IntValue MODEL_UPLOAD_MAX_MB;
 
-    public static ForgeConfigSpec.IntValue MODEL_UPLOAD_CHUNKS_PER_TICK;
+    public static YsmTomlConfigSpec.IntValue MODEL_UPLOAD_CHUNKS_PER_TICK;
 
-    public static ForgeConfigSpec.ConfigValue<String> DEFAULT_MODEL_ID;
+    public static YsmTomlConfigSpec.ConfigValue<String> DEFAULT_MODEL_ID;
 
-    public static ForgeConfigSpec.ConfigValue<String> DEFAULT_MODEL_TEXTURE;
+    public static YsmTomlConfigSpec.ConfigValue<String> DEFAULT_MODEL_TEXTURE;
 
-    public static ForgeConfigSpec.IntValue ACCEPT_SOUND_FX;
+    public static YsmTomlConfigSpec.IntValue ACCEPT_SOUND_FX;
 
-    public static ForgeConfigSpec.ConfigValue<List<String>> CLIENT_NOT_DISPLAY_MODELS;
+    public static YsmTomlConfigSpec.ConfigValue<List<String>> CLIENT_NOT_DISPLAY_MODELS;
 
-    public static ForgeConfigSpec buildSpec() {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+    public static YsmTomlConfigSpec buildSpec() {
+        YsmTomlConfigSpec.Builder builder = new YsmTomlConfigSpec.Builder();
         defineOptions(builder);
         return builder.build();
     }
 
-    private static void defineOptions(ForgeConfigSpec.Builder builder) {
+    private static void defineOptions(YsmTomlConfigSpec.Builder builder) {
         builder.comment("The default model ID when a player first enters the game");
         DEFAULT_MODEL_ID = builder.define("DefaultModelId", "default");
         builder.comment("The default model texture when a player first enters the game");

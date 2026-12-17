@@ -2,7 +2,7 @@ package com.micaftic.morpher.client.gui.resource;
 
 import com.micaftic.morpher.YesSteveModel;
 import com.micaftic.morpher.config.GeneralConfig;
-import dev.architectury.platform.Platform;
+import com.micaftic.morpher.core.architectury.platform.Platform;
 
 import java.io.IOException;
 import java.io.InputStream;

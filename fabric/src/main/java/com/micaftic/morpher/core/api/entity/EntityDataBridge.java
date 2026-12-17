@@ -1,6 +1,5 @@
 package com.micaftic.morpher.core.api.entity;
 
-import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 
@@ -9,18 +8,15 @@ public final class EntityDataBridge {
     private EntityDataBridge() {
     }
 
-    @ExpectPlatform
-    public static CompoundTag getPersistentData(Entity entity) {
-        throw new AssertionError();
+        public static CompoundTag getPersistentData(Entity entity) {
+        return com.micaftic.morpher.core.api.entity.fabric.EntityDataBridgeImpl.getPersistentData(entity);
     }
 
-    @ExpectPlatform
-    public static CompoundTag getPersistentDataOrNull(Entity entity) {
-        throw new AssertionError();
+        public static CompoundTag getPersistentDataOrNull(Entity entity) {
+        return com.micaftic.morpher.core.api.entity.fabric.EntityDataBridgeImpl.getPersistentDataOrNull(entity);
     }
 
-    @ExpectPlatform
-    public static boolean shouldRiderSit(Entity vehicle) {
-        throw new AssertionError();
+        public static boolean shouldRiderSit(Entity vehicle) {
+        return com.micaftic.morpher.core.api.entity.fabric.EntityDataBridgeImpl.shouldRiderSit(vehicle);
     }
 }

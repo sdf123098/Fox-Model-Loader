@@ -1,9 +1,9 @@
 package com.micaftic.morpher.event.api;
 
 import com.micaftic.morpher.client.entity.CustomPlayerEntity;
-import dev.architectury.event.Event;
-import dev.architectury.event.EventFactory;
-import dev.architectury.event.EventResult;
+import com.micaftic.morpher.core.architectury.event.Event;
+import com.micaftic.morpher.core.architectury.event.EventFactory;
+import com.micaftic.morpher.core.architectury.event.EventResult;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
@@ -18,7 +18,7 @@ public class SpecialPlayerRenderEvent {
     }
 
     public static EventResult post(SpecialPlayerRenderEvent event) {
-        return EVENT.invoker().onRender(event);
+        return EVENT.fireEventResult(handler -> handler.onRender(event));
     }
 
     private final Player player;

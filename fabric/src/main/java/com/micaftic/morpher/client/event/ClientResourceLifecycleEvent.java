@@ -4,8 +4,8 @@ import com.micaftic.morpher.audio.AudioStreamCache;
 import com.micaftic.morpher.client.ClientModelManager;
 import com.micaftic.morpher.core.gpu.BlurStack;
 import com.micaftic.morpher.core.gpu.GpuRenderPath;
-import dev.architectury.event.events.client.ClientLifecycleEvent;
-import dev.architectury.event.events.client.ClientPlayerEvent;
+import com.micaftic.morpher.core.architectury.event.events.client.ClientLifecycleEvent;
+import com.micaftic.morpher.core.architectury.event.events.client.ClientPlayerEvent;
 
 public final class ClientResourceLifecycleEvent {
     private ClientResourceLifecycleEvent() {

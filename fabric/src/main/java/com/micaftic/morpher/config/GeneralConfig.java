@@ -1,83 +1,83 @@
 package com.micaftic.morpher.config;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import com.micaftic.morpher.core.config.YsmTomlConfigSpec;
 
 public class GeneralConfig {
 
-    public static ForgeConfigSpec.BooleanValue DISCLAIMER_SHOW;
+    public static YsmTomlConfigSpec.BooleanValue DISCLAIMER_SHOW;
 
-    public static ForgeConfigSpec.BooleanValue PRINT_ANIMATION_ROULETTE_MSG;
+    public static YsmTomlConfigSpec.BooleanValue PRINT_ANIMATION_ROULETTE_MSG;
 
-    public static ForgeConfigSpec.BooleanValue DISABLE_SELF_MODEL;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_SELF_MODEL;
 
-    public static ForgeConfigSpec.BooleanValue DISABLE_OTHER_MODEL;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_OTHER_MODEL;
 
-    public static ForgeConfigSpec.BooleanValue DISABLE_SELF_HANDS;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_SELF_HANDS;
 
-    public static ForgeConfigSpec.BooleanValue DISABLE_PROJECTILE_MODEL;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_PROJECTILE_MODEL;
 
-    public static ForgeConfigSpec.BooleanValue DISABLE_VEHICLE_MODEL;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_VEHICLE_MODEL;
 
-    public static ForgeConfigSpec.BooleanValue DISABLE_EXTERNAL_FP_ANIM;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_EXTERNAL_FP_ANIM;
 
-    public static ForgeConfigSpec.BooleanValue USE_COMPATIBILITY_RENDERER;
+    public static YsmTomlConfigSpec.BooleanValue USE_COMPATIBILITY_RENDERER;
 
-    public static ForgeConfigSpec.DoubleValue SOUND_VOLUME;
+    public static YsmTomlConfigSpec.DoubleValue SOUND_VOLUME;
 
-    public static ForgeConfigSpec.BooleanValue SHOW_MODEL_ID_FIRST;
-    public static ForgeConfigSpec.EnumValue<ModelPickerStyle> MODEL_PICKER_STYLE;
+    public static YsmTomlConfigSpec.BooleanValue SHOW_MODEL_ID_FIRST;
+    public static YsmTomlConfigSpec.EnumValue<ModelPickerStyle> MODEL_PICKER_STYLE;
 
     /** 卡片是否优先用模型包自带的原生卡面。 */
-    public static ForgeConfigSpec.BooleanValue SHOW_NATIVE_MODEL_CARD;
+    public static YsmTomlConfigSpec.BooleanValue SHOW_NATIVE_MODEL_CARD;
 
-    public static ForgeConfigSpec.BooleanValue SOPHISTICATEDBACKPACK;
+    public static YsmTomlConfigSpec.BooleanValue SOPHISTICATEDBACKPACK;
 
-    public static ForgeConfigSpec.BooleanValue PARCOOL;
+    public static YsmTomlConfigSpec.BooleanValue PARCOOL;
 
-    public static ForgeConfigSpec.BooleanValue USE_GPU_RENDERER;
+    public static YsmTomlConfigSpec.BooleanValue USE_GPU_RENDERER;
 
-    public static ForgeConfigSpec.EnumValue<NativeSimdPolicy> NATIVE_SIMD_POLICY;
+    public static YsmTomlConfigSpec.EnumValue<NativeSimdPolicy> NATIVE_SIMD_POLICY;
 
-    public static ForgeConfigSpec.BooleanValue DISABLE_MODEL_GLOW_IN_SHADERPACK;
-    public static ForgeConfigSpec.BooleanValue DISABLE_MODEL_FACE_CULLING;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_MODEL_GLOW_IN_SHADERPACK;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_MODEL_FACE_CULLING;
 
-    public static ForgeConfigSpec.BooleanValue ANIMATION_DISTANCE_LOD;
+    public static YsmTomlConfigSpec.BooleanValue ANIMATION_DISTANCE_LOD;
 
-    public static ForgeConfigSpec.BooleanValue EXPERIMENTAL_JAVA_VECTOR_RENDERER;
+    public static YsmTomlConfigSpec.BooleanValue EXPERIMENTAL_JAVA_VECTOR_RENDERER;
 
-    public static ForgeConfigSpec.EnumValue<RouletteContentMode> ROULETTE_CONTENT_MODE;
+    public static YsmTomlConfigSpec.EnumValue<RouletteContentMode> ROULETTE_CONTENT_MODE;
 
-    public static ForgeConfigSpec.BooleanValue ANIMATION_FRAME_PROFILER;
+    public static YsmTomlConfigSpec.BooleanValue ANIMATION_FRAME_PROFILER;
 
-    public static ForgeConfigSpec.BooleanValue ANIMATION_DEBUG_LOG;
+    public static YsmTomlConfigSpec.BooleanValue ANIMATION_DEBUG_LOG;
 
-    public static ForgeConfigSpec.BooleanValue DEVELOPER_STATE_WRITEBACK;
+    public static YsmTomlConfigSpec.BooleanValue DEVELOPER_STATE_WRITEBACK;
 
-    public static ForgeConfigSpec.BooleanValue ANIMATION_ROULETTE_DEBUG_LOG;
+    public static YsmTomlConfigSpec.BooleanValue ANIMATION_ROULETTE_DEBUG_LOG;
 
-    public static ForgeConfigSpec.BooleanValue INPUT_STATE_DEBUG_LOG;
+    public static YsmTomlConfigSpec.BooleanValue INPUT_STATE_DEBUG_LOG;
 
-    public static ForgeConfigSpec.BooleanValue WARN_REPEATED_ANIMATION_EVALUATION;
+    public static YsmTomlConfigSpec.BooleanValue WARN_REPEATED_ANIMATION_EVALUATION;
 
-    public static ForgeConfigSpec.BooleanValue RESOURCE_STATION_MONITOR_LOG;
+    public static YsmTomlConfigSpec.BooleanValue RESOURCE_STATION_MONITOR_LOG;
 
-    public static ForgeConfigSpec.BooleanValue NETWORK_ONLINE_DEBUG_LOG;
+    public static YsmTomlConfigSpec.BooleanValue NETWORK_ONLINE_DEBUG_LOG;
 
-    public static ForgeConfigSpec.BooleanValue MODEL_MEMORY_PROFILER;
+    public static YsmTomlConfigSpec.BooleanValue MODEL_MEMORY_PROFILER;
 
-    public static ForgeConfigSpec.BooleanValue MODEL_IMPORT_PERFORMANCE_LOG;
+    public static YsmTomlConfigSpec.BooleanValue MODEL_IMPORT_PERFORMANCE_LOG;
 
-    public static ForgeConfigSpec.IntValue AUDIO_CACHE_MAX_BYTES;
+    public static YsmTomlConfigSpec.IntValue AUDIO_CACHE_MAX_BYTES;
 
-    public static ForgeConfigSpec.IntValue MAX_CACHED_GPU_MODELS;
+    public static YsmTomlConfigSpec.IntValue MAX_CACHED_GPU_MODELS;
 
-    public static ForgeConfigSpec.BooleanValue LAZY_MODEL_LOADING;
+    public static YsmTomlConfigSpec.BooleanValue LAZY_MODEL_LOADING;
 
-    public static ForgeConfigSpec.BooleanValue PRIVACY_MODE;
+    public static YsmTomlConfigSpec.BooleanValue PRIVACY_MODE;
 
-    public static ForgeConfigSpec.IntValue MAX_RESIDENT_CPU_MODELS;
+    public static YsmTomlConfigSpec.IntValue MAX_RESIDENT_CPU_MODELS;
 
-    public static ForgeConfigSpec.IntValue UNUSED_MODEL_TTL_SECONDS;
+    public static YsmTomlConfigSpec.IntValue UNUSED_MODEL_TTL_SECONDS;
 
     public enum RouletteContentMode {
         ORIGINAL,
@@ -102,7 +102,7 @@ public class GeneralConfig {
         LIST
     }
 
-    public static boolean safeGet(ForgeConfigSpec.BooleanValue value, boolean defaultValue) {
+    public static boolean safeGet(YsmTomlConfigSpec.BooleanValue value, boolean defaultValue) {
         if (value == null) {
             return defaultValue;
         }
@@ -113,7 +113,7 @@ public class GeneralConfig {
         }
     }
 
-    public static <T extends Enum<T>> T safeGet(ForgeConfigSpec.EnumValue<T> value, T defaultValue) {
+    public static <T extends Enum<T>> T safeGet(YsmTomlConfigSpec.EnumValue<T> value, T defaultValue) {
         if (value == null) {
             return defaultValue;
         }
@@ -124,7 +124,7 @@ public class GeneralConfig {
         }
     }
 
-    public static int safeInt(ForgeConfigSpec.IntValue value, int defaultValue) {
+    public static int safeInt(YsmTomlConfigSpec.IntValue value, int defaultValue) {
         if (value == null) {
             return defaultValue;
         }
@@ -135,15 +135,15 @@ public class GeneralConfig {
         }
     }
 
-    public static ForgeConfigSpec buildSpec() {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+    public static YsmTomlConfigSpec buildSpec() {
+        YsmTomlConfigSpec.Builder builder = new YsmTomlConfigSpec.Builder();
         defineGeneral(builder);
         ExtraPlayerRenderConfig.define(builder);
         LoadingStateConfig.define(builder);
         return builder.build();
     }
 
-    public static void defineGeneral(ForgeConfigSpec.Builder builder) {
+    public static void defineGeneral(YsmTomlConfigSpec.Builder builder) {
         builder.push("general");
         builder.comment("Whether to display disclaimer GUI");
         DISCLAIMER_SHOW = builder.define("DisclaimerShow", false);

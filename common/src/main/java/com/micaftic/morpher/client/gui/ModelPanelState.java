@@ -70,6 +70,9 @@ final class ModelPanelState {
     String selectedTaskId = "";
     boolean multiSelectMode;
     boolean resourceMultiSelectMode;
+    /** 详情栏的材质下拉是否展开，以及它的滚动起始项。 */
+    boolean textureMenuOpen;
+    int textureMenuScroll;
     int modelScroll;
     int resourceScroll;
     int settingsScroll;

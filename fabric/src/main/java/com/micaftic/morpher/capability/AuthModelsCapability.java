@@ -1,7 +1,6 @@
 package com.micaftic.morpher.capability;
 
 import com.google.common.collect.Sets;
-import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
@@ -15,9 +14,8 @@ public class AuthModelsCapability {
 
     private Set<String> authModels = Sets.newHashSet();
 
-    @ExpectPlatform
-    public static Optional<AuthModelsCapability> get(Player player) {
-        throw new AssertionError();
+        public static Optional<AuthModelsCapability> get(Player player) {
+        return com.micaftic.morpher.capability.fabric.AuthModelsCapabilityImpl.get(player);
     }
 
     public void addModel(String str) {

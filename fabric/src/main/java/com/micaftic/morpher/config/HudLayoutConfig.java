@@ -1,6 +1,6 @@
 package com.micaftic.morpher.config;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import com.micaftic.morpher.core.config.YsmTomlConfigSpec;
 
 /**
  * 单个 HUD 的无级布局配置（横向/纵向位置 + 缩放 + yaw 朝向）。
@@ -9,18 +9,18 @@ import net.minecraftforge.common.ForgeConfigSpec;
  * （{@code client.gui.HudLayoutScreen}）以本对象为读写目标，因此两边共享同一套
  * 编辑交互，只是落在各自的配置键上。
  *
- * <p>fa1.21.1（Fabric / Forge Config API Port）变体：类型为 {@link ForgeConfigSpec}，
+ * <p>fa1.21.1（Fabric / Forge Config API Port）变体：类型为 {@link YsmTomlConfigSpec}，
  * 内容与 neo 分支的 ModConfigSpec 变体一致。
  */
 public final class HudLayoutConfig {
 
-    public final ForgeConfigSpec.IntValue posX;
-    public final ForgeConfigSpec.IntValue posY;
-    public final ForgeConfigSpec.DoubleValue scale;
-    public final ForgeConfigSpec.DoubleValue yawOffset;
+    public final YsmTomlConfigSpec.IntValue posX;
+    public final YsmTomlConfigSpec.IntValue posY;
+    public final YsmTomlConfigSpec.DoubleValue scale;
+    public final YsmTomlConfigSpec.DoubleValue yawOffset;
 
-    private HudLayoutConfig(ForgeConfigSpec.IntValue posX, ForgeConfigSpec.IntValue posY,
-                            ForgeConfigSpec.DoubleValue scale, ForgeConfigSpec.DoubleValue yawOffset) {
+    private HudLayoutConfig(YsmTomlConfigSpec.IntValue posX, YsmTomlConfigSpec.IntValue posY,
+                            YsmTomlConfigSpec.DoubleValue scale, YsmTomlConfigSpec.DoubleValue yawOffset) {
         this.posX = posX;
         this.posY = posY;
         this.scale = scale;
@@ -31,7 +31,7 @@ public final class HudLayoutConfig {
      * 用统一键名前缀定义一组布局键。空前缀保持旧键名（PlayerPosX/...）不变，
      * 用于经典 HUD 以兼容既有配置文件；现代 HUD 用 "Modern" 前缀得到独立键名。
      */
-    public static HudLayoutConfig define(ForgeConfigSpec.Builder builder, String keyPrefix,
+    public static HudLayoutConfig define(YsmTomlConfigSpec.Builder builder, String keyPrefix,
                                          int defaultX, int defaultY, double defaultScale, double defaultYaw) {
         return new HudLayoutConfig(
                 builder.defineInRange(keyPrefix + "PlayerPosX", defaultX, 0, Integer.MAX_VALUE),

@@ -16,6 +16,7 @@ import com.micaftic.morpher.client.input.InputStateKey;
 import com.micaftic.morpher.client.input.PlayerModelToggleKey;
 import com.micaftic.morpher.client.renderer.RendererManager;
 import com.micaftic.morpher.core.api.PlatformAPI;
+import com.micaftic.morpher.core.architectury.event.events.common.LifecycleEvent;
 import com.micaftic.morpher.core.compat.api.CompatServices;
 import com.micaftic.morpher.model.ServerModelManagerService;
 import com.micaftic.morpher.network.NetworkHandlerService;
@@ -58,5 +59,6 @@ public final class YsmEventBootstrap {
             InputStateKey.register();
         }
 
+        LifecycleEvent.fireSetup();
     }
 }

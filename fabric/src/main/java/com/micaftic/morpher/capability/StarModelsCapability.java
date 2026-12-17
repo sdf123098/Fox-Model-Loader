@@ -4,8 +4,7 @@ import com.google.common.collect.Sets;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import com.micaftic.morpher.YesSteveModel;
-import dev.architectury.injectables.annotations.ExpectPlatform;
-import dev.architectury.platform.Platform;
+import com.micaftic.morpher.core.architectury.platform.Platform;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -27,14 +26,12 @@ public class StarModelsCapability {
     private static StarModelsCapability cache;
     private static LocalStarModelsCapability localInstance;
 
-    @ExpectPlatform
-    private static Optional<StarModelsCapability> getPlatformCapability(Player player) {
-        throw new AssertionError();
+        private static Optional<StarModelsCapability> getPlatformCapability(Player player) {
+        return com.micaftic.morpher.capability.fabric.StarModelsCapabilityImpl.getPlatformCapability(player);
     }
 
-    @ExpectPlatform
-    private static boolean isClientSide() {
-        throw new AssertionError();
+        private static boolean isClientSide() {
+        return com.micaftic.morpher.capability.fabric.StarModelsCapabilityImpl.isClientSide();
     }
 
     public static Optional<StarModelsCapability> get(Player player) {

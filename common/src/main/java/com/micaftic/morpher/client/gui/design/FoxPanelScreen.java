@@ -80,8 +80,8 @@ public abstract class FoxPanelScreen extends FoxBaseScreen {
     protected void drawPlate(GuiGraphics g, int mouseX, int mouseY, List<Tool> tools) {
         hits.clear();
         FoxDraw.scrim(g, this.width, this.height, FoxPalette.BACKDROP);
-        FoxDraw.fill(g, panelX, panelY, panelW, panelH, FoxPalette.PANEL);
-        FoxDraw.outline(g, panelX, panelY, panelW, panelH, 0x14FFFFFF);
+        int radius = Math.max(4, compact ? 6 : 9);
+        FoxDraw.surface(g, panelX, panelY, panelW, panelH, radius, FoxPalette.PANEL, 0x1AFFFFFF);
 
         FoxDraw.textScaled(g, this.font, title, panelX + (compact ? 12 : 16),
                 panelY + (compact ? 6 : 9), compact ? 1.25f : 1.5f, FoxPalette.TEXT);
@@ -96,7 +96,8 @@ public abstract class FoxPanelScreen extends FoxBaseScreen {
             int cy = panelY + (compact ? 8 : 10);
             boolean hover = inside(mouseX, mouseY, cx - 3, cy - 3, size + 6, size + 6);
             if (hover) {
-                FoxDraw.fill(g, cx - 3, cy - 3, size + 6, size + 6, FoxPalette.SURFACE_3);
+                FoxDraw.roundFill(g, cx - 3, cy - 3, size + 6, size + 6, FoxDraw.RADIUS_CONTROL,
+                        FoxPalette.SURFACE_3);
             }
             FoxDraw.icon(g, FoxIcon.X, cx, cy, size,
                     hover ? FoxPalette.TEXT : FoxPalette.TEXT_SOFT);
@@ -117,8 +118,6 @@ public abstract class FoxPanelScreen extends FoxBaseScreen {
                 hit(x, y, size, size, tool.tooltip(), tool.action());
                 x += size + 4;
             }
-            FoxDraw.hline(g, bodyLeft(), toolRowY() + size + 8, bodyRight() - bodyLeft(),
-                    FoxPalette.DIVIDER);
         }
 
         if (!note.getString().isEmpty()) {

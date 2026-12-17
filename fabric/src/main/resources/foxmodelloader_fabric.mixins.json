@@ -9,7 +9,10 @@
   "client": [
     "client.PlayerRendererHandMixin",
     "client.PlayerRendererMixin",
-    "client.YSMSoundInstanceFabricMixin"
+    "client.YSMSoundInstanceFabricMixin",
+    "client.KeyboardHandlerMixin",
+    "client.MouseHandlerMixin",
+    "client.ClientPacketListenerMixin"
   ],
   "mixins": [
     "LivingEntityEffectMixin",

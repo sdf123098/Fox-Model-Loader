@@ -221,7 +221,7 @@ public final class RuntimeAccelerationLoader {
     private static @Nullable byte[] downloadFromReleases(TargetPlatform platform) throws IOException {
         String version = "1.0.0";
         try {
-            Class<?> platformClass = Class.forName("dev.architectury.platform.Platform");
+            Class<?> platformClass = Class.forName("com.micaftic.morpher.core.architectury.platform.Platform");
             Object mod = platformClass.getMethod("getMod", String.class).invoke(null, "foxmodelloader");
             if (mod != null) {
                 version = (String) mod.getClass().getMethod("getVersion").invoke(mod);

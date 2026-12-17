@@ -6,7 +6,11 @@ import com.micaftic.morpher.client.compat.ClientRenderCompatibilityRegistry;
 import com.micaftic.morpher.client.renderer.AnimationDebugOverlay;
 import com.micaftic.morpher.client.renderer.ExtraPlayerOverlay;
 import com.micaftic.morpher.client.renderer.ModelSyncStateOverlay;
+import com.micaftic.morpher.core.architectury.event.events.common.EntityEvent;
+import com.micaftic.morpher.core.architectury.registry.client.keymappings.KeyMappingRegistry;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.Minecraft;
 import com.micaftic.morpher.core.api.client.HudOverlay;
@@ -27,6 +31,9 @@ public final class YesSteveModelFabricClient implements ClientModInitializer {
         }
         OrihimeDirectModelCompat.init();
         FabricClientResourceLifecycle.register();
+        KeyMappingRegistry.getCustomKeyMappings().forEach(KeyBindingHelper::registerKeyBinding);
+        ClientEntityEvents.ENTITY_LOAD.register((entity, world) ->
+                EntityEvent.ADD.fire(h -> h.apply(entity, world)));
         HudOverlay debugOverlay = AnimationDebugOverlay.createOverlay();
         HudOverlay loadingOverlay = new ExtraPlayerOverlay();
         HudOverlay syncOverlay = new ModelSyncStateOverlay();

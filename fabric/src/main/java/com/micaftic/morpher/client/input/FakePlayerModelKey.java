@@ -2,8 +2,8 @@ package com.micaftic.morpher.client.input;
 
 import com.micaftic.morpher.YesSteveModel;
 import com.micaftic.morpher.core.api.PlatformAPI;
-import dev.architectury.event.EventResult;
-import dev.architectury.event.events.client.ClientRawInputEvent;
+import com.micaftic.morpher.core.architectury.event.EventResult;
+import com.micaftic.morpher.core.architectury.event.events.client.ClientRawInputEvent;
 import com.micaftic.morpher.util.InputUtil;
 import net.minecraft.client.Minecraft;
 

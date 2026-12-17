@@ -1,12 +1,7 @@
 plugins {
-    id 'dev.architectury.loom' version '1.14-SNAPSHOT' apply false
-    id 'architectury-plugin' version '3.4-SNAPSHOT'
+    id 'fabric-loom' version '1.13.6' apply false
     id 'com.github.johnrengelman.shadow' version '8.1.1' apply false
     id 'net.neoforged.moddev' version '2.0.141' apply false
-}
-
-architectury {
-    minecraft = project.minecraft_version
 }
 
 apply from: rootProject.file('gradle/distribution.gradle')
@@ -21,16 +16,14 @@ allprojects {
     }
 }
 
-// :fabric keeps the Architectury toolchain (dev.architectury.loom + architectury-plugin) so the
-// @ExpectPlatform call sites in the shared sources are still transformed. :neoforge owns the
-// ModDevGradle toolchain in neoforge/build.gradle and must never see Architectury here.
+// :fabric owns the Fabric toolchain (fabric-loom). :neoforge owns the
+// ModDevGradle toolchain in neoforge/build.gradle and must never see fabric-loom here.
 subprojects {
     if (name == 'neoforge') {
         return
     }
 
-    apply plugin: 'dev.architectury.loom'
-    apply plugin: 'architectury-plugin'
+    apply plugin: 'fabric-loom'
     apply plugin: 'maven-publish'
 
     base {
@@ -47,13 +40,6 @@ subprojects {
             url = "https://api.modrinth.com/maven"
             content {
                 includeGroup "maven.modrinth"
-            }
-        }
-        maven {
-            name = "Architectury"
-            url = "https://maven.architectury.dev/"
-            content {
-                includeGroup "dev.architectury"
             }
         }
         maven {

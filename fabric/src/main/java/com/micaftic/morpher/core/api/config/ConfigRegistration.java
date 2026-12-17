@@ -1,15 +1,13 @@
 package com.micaftic.morpher.core.api.config;
 
-import dev.architectury.injectables.annotations.ExpectPlatform;
-import net.minecraftforge.fml.config.ModConfig;
+import com.micaftic.morpher.core.config.YsmTomlConfigSpec;
 
 public final class ConfigRegistration {
 
     private ConfigRegistration() {
     }
 
-    @ExpectPlatform
-    public static void register(String modId, ModConfig.Type type, Object spec) {
-        throw new AssertionError();
+    public static void register(String modId, YsmTomlConfigSpec.Type type, YsmTomlConfigSpec spec) {
+        com.micaftic.morpher.core.api.config.fabric.ConfigRegistrationImpl.register(modId, type, spec);
     }
 }

@@ -2,7 +2,7 @@ package com.micaftic.morpher.event;
 
 import com.micaftic.morpher.YesSteveModel;
 import com.micaftic.morpher.model.ServerModelManager;
-import dev.architectury.event.events.common.LifecycleEvent;
+import com.micaftic.morpher.core.architectury.event.events.common.LifecycleEvent;
 
 public final class ServerStartupEvent {
 

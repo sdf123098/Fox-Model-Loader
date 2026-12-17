@@ -3,7 +3,7 @@ package com.micaftic.morpher.client.animation.custom;
 import com.micaftic.morpher.YesSteveModel;
 import com.micaftic.morpher.util.data.OrderedStringMap;
 import com.google.gson.*;
-import dev.architectury.platform.Platform;
+import com.micaftic.morpher.core.architectury.platform.Platform;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;

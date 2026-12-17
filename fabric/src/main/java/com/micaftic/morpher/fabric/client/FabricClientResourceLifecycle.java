@@ -3,8 +3,8 @@ package com.micaftic.morpher.fabric.client;
 import com.micaftic.morpher.capability.fabric.client.PlayerCapabilityClientStore;
 import com.micaftic.morpher.capability.fabric.client.ProjectileCapabilityClientStore;
 import com.micaftic.morpher.capability.fabric.client.VehicleCapabilityClientStore;
-import dev.architectury.event.events.client.ClientLifecycleEvent;
-import dev.architectury.event.events.client.ClientPlayerEvent;
+import com.micaftic.morpher.core.architectury.event.events.client.ClientLifecycleEvent;
+import com.micaftic.morpher.core.architectury.event.events.client.ClientPlayerEvent;
 
 public final class FabricClientResourceLifecycle {
     private FabricClientResourceLifecycle() {

@@ -6,11 +6,6 @@ loom {
     accessWidenerPath = file('src/main/resources/foxmodelloader.accesswidener')
 }
 
-architectury {
-    platformSetupLoomIde()
-    fabric()
-}
-
 configurations {
     shadowBundle {
         canBeResolved = true
@@ -64,14 +59,6 @@ dependencies {
 
     modImplementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
 
-    modImplementation "maven.modrinth:forge-config-api-port:$rootProject.forge_config_api_port_version"
-
-    modImplementation("dev.architectury:architectury-fabric:$rootProject.architectury_api_version") {
-        exclude group: "net.fabricmc.fabric-api", module: "fabric-api"
-    }
-    include "dev.architectury:architectury-fabric:$rootProject.architectury_api_version"
-    include "maven.modrinth:forge-config-api-port:$rootProject.forge_config_api_port_version"
-
     modImplementation "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
     modImplementation "org.ladysnake.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
     include "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
@@ -83,16 +70,13 @@ dependencies {
     modCompileOnly "maven.modrinth:iris:1.8.8+1.21.1-fabric"
     implementation "com.electronwill.night-config:core:3.9.0"
     implementation "com.electronwill.night-config:toml:3.9.0"
-
-    // Shared sources use @ExpectPlatform; in the merged layout they compile inside this module
-    // instead of :common, so the annotation artifact must be on this module's classpath too.
-    compileOnly "dev.architectury:architectury-injectables:$rootProject.architectury_injectables_version"
+    include "com.electronwill.night-config:core:3.9.0"
+    include "com.electronwill.night-config:toml:3.9.0"
 
     modCompileOnly "com.terraformersmc:modmenu:$rootProject.modmenu_version"
 
     testImplementation "org.junit.jupiter:junit-jupiter:5.12.1"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
-    testRuntimeOnly "maven.modrinth:forge-config-api-port:$rootProject.forge_config_api_port_version"
 }
 
 processResources {

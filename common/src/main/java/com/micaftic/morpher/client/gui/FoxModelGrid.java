@@ -193,16 +193,17 @@ final class FoxModelGrid {
         FoxDraw.roundFill(g, cx, cy, cw, ch, radius, base);
 
         if (folder) {
-            FoxDraw.roundFill(g, cx + 1, cy + 1, cw - 2, coverH - 1, radius, FoxPalette.SURFACE_3);
-            drawFolderCover(g, entry, cx + 4, cy + 4, cw - 8, coverH - 8);
+            drawFolderCover(g, entry, cx, cy, cw, ch);
         } else if (entry.locked()) {
-            FoxDraw.iconCentered(g, FoxIcon.LOCK, cx, cy, cw, coverH, 18, FoxPalette.TEXT_FAINT);
+            FoxDraw.roundFill(g, cx, cy, cw, ch, radius, FoxPalette.SURFACE_3);
+            FoxDraw.iconCentered(g, FoxIcon.LOCK, cx, cy, cw, ch, 18, FoxPalette.TEXT_FAINT);
         } else {
             drawModelCover(g, slot, entry.modelId(), cx, cy, cw, ch, coverH);
         }
 
         if (ownArt) {
-            drawCardLabel(g, entry.title(), cx, cy, cw, ch, selected);
+            FoxDraw.overlayLabel(g, host.font(), Component.literal(entry.title()), cx, cy, cw, ch,
+                    selected);
         } else {
             FoxDraw.captionBand(g, host.font(), Component.literal(entry.title()), cx, cy + coverH, cw,
                     nameH, selected);
@@ -294,8 +295,13 @@ final class FoxModelGrid {
             }
             float scale = ModelPickerLayout.figureScale(coverH);
             float yaw = disableRotation ? 180.0f : 176.0f;
-            ModelPreviewRenderer.renderLivingEntityPreview(cx + cw / 2.0f, cy + coverH - 3.0f, scale,
-                    0.0f, entity, RendererManager.getPlayerRenderer(), disableRotation, true, yaw);
+            int left = cx + 1;
+            int top = cy + 1;
+            int right = cx + cw - 1;
+            int bottom = cy + coverH - 1;
+            ModelPreviewRenderer.renderLivingEntityPreview(g, left, top, right, bottom,
+                    cx + cw / 2.0f, cy + coverH - 3.0f, scale, 0.0f,
+                    entity, RendererManager.getPlayerRenderer(), disableRotation, true, yaw);
             return true;
         } catch (Exception ignored) {
             return false;
@@ -342,18 +348,6 @@ final class FoxModelGrid {
         g.blit(location, x, y, w, h, srcX, srcY, srcW, srcH, texW, texH);
         return true;
     }
-
-    /** 自带卡面素材时，名字压在卡面底部：底部一条半透明遮罩 + 文字，不占版面。 */
-    private void drawCardLabel(GuiGraphics g, String title, int cx, int cy, int cw, int ch,
-                               boolean selected) {
-        Font font = host.font();
-        int bandH = Math.max(12, Math.min(18, ch / 6));
-        int top = cy + ch - bandH;
-        FoxDraw.fill(g, cx + 1, top, cw - 2, bandH - 1, selected ? 0xB8261012 : 0xB8000000);
-        FoxDraw.text(g, font, Component.literal(FoxDraw.ellipsize(font, title, cw - 10)),
-                cx + 5, top + (bandH - 8) / 2, 0xFFF2F2F2);
-    }
-
 
     /** 设置里的「显示原生动画卡片」开关；配置未就绪时按开启处理。 */
     private static boolean nativeCardArtEnabled() {

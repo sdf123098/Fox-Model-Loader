@@ -59,8 +59,6 @@ public class YsmCrypt {
     private static String resolveModVersion() {
         String version = reflectPlatformModVersion("com.micaftic.morpher.core.architectury.platform.Platform");
         if (version != null) return version;
-        version = reflectPlatformModVersion("dev.architectury.platform.Platform");
-        if (version != null) return version;
         version = reflectNeoForgeModVersion();
         if (version != null) return version;
         version = reflectFabricModVersion();

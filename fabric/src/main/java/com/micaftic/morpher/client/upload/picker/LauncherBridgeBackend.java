@@ -1,7 +1,7 @@
 package com.micaftic.morpher.client.upload.picker;
 
 import com.micaftic.morpher.YesSteveModel;
-import dev.architectury.platform.Platform;
+import com.micaftic.morpher.core.architectury.platform.Platform;
 import net.minecraft.network.chat.Component;
 
 import java.io.IOException;

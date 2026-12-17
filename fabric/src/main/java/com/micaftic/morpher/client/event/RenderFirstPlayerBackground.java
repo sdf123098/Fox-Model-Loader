@@ -13,7 +13,7 @@ import com.elfmcys.yesstevemodel.geckolib3.geo.ModelRendererBridge;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import dev.architectury.event.EventResult;
+import com.micaftic.morpher.core.architectury.event.EventResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;

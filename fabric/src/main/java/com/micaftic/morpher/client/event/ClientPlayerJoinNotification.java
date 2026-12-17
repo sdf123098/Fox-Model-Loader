@@ -5,7 +5,7 @@ import com.micaftic.morpher.client.ClientModelManager;
 import com.micaftic.morpher.client.PrivacyMode;
 import com.micaftic.morpher.network.NetworkHandler;
 import com.micaftic.morpher.util.SmExecutors;
-import dev.architectury.event.events.client.ClientPlayerEvent;
+import com.micaftic.morpher.core.architectury.event.events.client.ClientPlayerEvent;
 import net.minecraft.client.Minecraft;
 import java.util.concurrent.Executor;
 import net.minecraft.client.player.LocalPlayer;

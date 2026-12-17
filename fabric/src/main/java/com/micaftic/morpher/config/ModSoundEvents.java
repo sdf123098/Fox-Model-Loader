@@ -1,8 +1,8 @@
 package com.micaftic.morpher.config;
 
 import com.micaftic.morpher.YesSteveModel;
-import dev.architectury.registry.registries.DeferredRegister;
-import dev.architectury.registry.registries.RegistrySupplier;
+import com.micaftic.morpher.core.architectury.registry.registries.DeferredRegister;
+import com.micaftic.morpher.core.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;

@@ -199,6 +199,19 @@ public final class ModelPreviewRenderer {
     }
 
     // 动画测试界面的模型
+    public static void renderEntityPreview(GuiGraphics guiGraphics, int left, int top, int right, int bottom, float x, float y, float scale, float pitch, float yaw, float partialTick, AnimatableEntity animatableEntity, GeoReplacedEntityRenderer renderer, boolean renderGround) {
+        if (guiGraphics == null || right <= left || bottom <= top || scale <= 0.0f) {
+            return;
+        }
+        guiGraphics.flush();
+        guiGraphics.enableScissor(left, top, right, bottom);
+        try {
+            renderEntityPreview(x, y, scale, pitch, yaw, partialTick, animatableEntity, renderer, renderGround);
+        } finally {
+            guiGraphics.disableScissor();
+        }
+    }
+
     public static void renderEntityPreview(float x, float y, float scale, float pitch, float yaw, float partialTick, AnimatableEntity animatableEntity, GeoReplacedEntityRenderer renderer, boolean renderGround) {
         setPreviewMode(true);
         LivingEntity livingEntity = (LivingEntity) animatableEntity.getEntity();
@@ -355,6 +368,32 @@ public final class ModelPreviewRenderer {
     }
 
     // 模型预览页面
+    public static <T extends LivingEntity, TAnimatable extends LivingAnimatable<T>> void renderLivingEntityPreview(GuiGraphics guiGraphics, int left, int top, int right, int bottom, float x, float y, float scale, float partialTick, TAnimatable animatable, GeoReplacedEntityRenderer<T, TAnimatable> renderer, boolean disablePreviewRotation, boolean hideEquipment, float previewYaw, int mouseX, int mouseY) {
+        if (guiGraphics == null || right <= left || bottom <= top || scale <= 0.0f) {
+            return;
+        }
+        guiGraphics.flush();
+        guiGraphics.enableScissor(left, top, right, bottom);
+        try {
+            renderLivingEntityPreview(x, y, scale, partialTick, animatable, renderer, disablePreviewRotation, hideEquipment, previewYaw, left, top, right, bottom, mouseX, mouseY);
+        } finally {
+            guiGraphics.disableScissor();
+        }
+    }
+
+    public static <T extends LivingEntity, TAnimatable extends LivingAnimatable<T>> void renderLivingEntityPreview(GuiGraphics guiGraphics, int left, int top, int right, int bottom, float x, float y, float scale, float partialTick, TAnimatable animatable, GeoReplacedEntityRenderer<T, TAnimatable> renderer, boolean disablePreviewRotation, boolean hideEquipment, float previewYaw) {
+        if (guiGraphics == null || right <= left || bottom <= top || scale <= 0.0f) {
+            return;
+        }
+        guiGraphics.flush();
+        guiGraphics.enableScissor(left, top, right, bottom);
+        try {
+            renderLivingEntityPreview(x, y, scale, partialTick, animatable, renderer, disablePreviewRotation, hideEquipment, previewYaw);
+        } finally {
+            guiGraphics.disableScissor();
+        }
+    }
+
     public static <T extends LivingEntity, TAnimatable extends LivingAnimatable<T>> void renderLivingEntityPreview(float x, float y, float scale, float partialTick, TAnimatable animatable, GeoReplacedEntityRenderer<T, TAnimatable> renderer, boolean disablePreviewRotation, boolean hideEquipment) {
         renderLivingEntityPreview(x, y, scale, partialTick, animatable, renderer, disablePreviewRotation, hideEquipment, FRONT_FACING_YAW);
     }
@@ -497,6 +536,10 @@ public final class ModelPreviewRenderer {
     private static int extraPlayerLastRenderTick = -1;
     private static long extraPlayerLastRenderNanos = -1L;
     private static boolean extraPlayerGpuFastPath;
+
+    public static void renderPlayerOverlay(GuiGraphics guiGraphics, LocalPlayer localPlayer, double x, double y, float scale, float yawOffset, int zDepth, float partialTick, boolean clipToFrame) {
+        renderPlayerOverlay(guiGraphics, localPlayer, x, y, scale, yawOffset, zDepth, partialTick);
+    }
 
     public static void renderPlayerOverlay(GuiGraphics guiGraphics, LocalPlayer localPlayer, double x, double y, float scale, float yawOffset, int zDepth, float partialTick) {
         boolean profile = ExtraPlayerRenderProfiler.enabled();

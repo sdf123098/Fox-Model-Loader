@@ -1,6 +1,5 @@
 package com.micaftic.morpher.capability;
 
-import dev.architectury.injectables.annotations.ExpectPlatform;
 import it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
@@ -9,14 +8,12 @@ import java.util.Optional;
 
 public class VehicleModelCapability {
 
-    @ExpectPlatform
-    public static Optional<VehicleModelCapability> get(Entity entity) {
-        throw new AssertionError();
+        public static Optional<VehicleModelCapability> get(Entity entity) {
+        return com.micaftic.morpher.capability.fabric.VehicleModelCapabilityImpl.get(entity);
     }
 
-    @ExpectPlatform
-    public static Optional<VehicleModelCapability> getIfPresent(Entity entity) {
-        throw new AssertionError();
+        public static Optional<VehicleModelCapability> getIfPresent(Entity entity) {
+        return com.micaftic.morpher.capability.fabric.VehicleModelCapabilityImpl.getIfPresent(entity);
     }
 
     private String ownerModelId = "default";

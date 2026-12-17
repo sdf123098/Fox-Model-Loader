@@ -1,5 +1,8 @@
 package com.micaftic.morpher.core.gui;
 
+import com.micaftic.morpher.client.gui.design.FoxDraw;
+import com.micaftic.morpher.client.gui.design.FoxIcon;
+import com.micaftic.morpher.client.gui.design.FoxPalette;
 import com.micaftic.morpher.client.entity.LivingAnimatable;
 import com.micaftic.morpher.client.gui.ModelMetadataPresenter;
 import com.micaftic.morpher.client.gui.custom.AbstractConfig;
@@ -12,6 +15,7 @@ import com.micaftic.morpher.client.renderer.ModelPreviewRenderer;
 import com.micaftic.morpher.client.renderer.RendererManager;
 import com.micaftic.morpher.geckolib3.core.AnimatableEntity;
 import com.micaftic.morpher.geckolib3.geo.GeoReplacedEntityRenderer;
+import com.micaftic.morpher.util.InputUtil;
 import com.micaftic.morpher.util.data.OrderedStringMap;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -52,7 +56,9 @@ public class ModelSettingsScreen extends OptionScreen {
     private int contentLeft, contentTop, contentRight, contentBottom;
     private int groupLeft, groupTop, groupRight, groupBottom;
     private static final int GROUP_CHIP_GAP = 5;
-    private ModelSettingsGroupLayout groupLayout = ModelSettingsGroupLayout.create(0, 0, 0, GROUP_CHIP_GAP);
+    /** 左侧分类列的宽与行高（与主设置左栏同一套比例）。 */
+    private static final int GROUP_COLUMN_W = 104;
+    private static final int GROUP_ROW_H = 20;
     private int groupScrollOffset;
     private int rowsLeft, rowsTop, rowsRight, rowsBottom;
     private int openDropdown = -1;
@@ -64,7 +70,7 @@ public class ModelSettingsScreen extends OptionScreen {
     private static final int DD_ITEM_H = 16;
     private final Map<OptionGroup, List<SettingItem>> settingItems = new HashMap<>();
 
-    private float yaw = ModelPreviewRenderer.FRONT_FACING_YAW;
+    private float yaw = 200.0f;
 
     private float pitch = 0.0f;
 
@@ -136,14 +142,14 @@ public class ModelSettingsScreen extends OptionScreen {
         contentTop = panelTop + 28;
         contentRight = panelRight - 8;
         contentBottom = panelBottom - 8;
+        // 与主设置一致：分类放在左侧竖列，选项在右侧。
         groupLeft = contentLeft + 8;
         groupTop = contentTop + 10;
-        groupRight = contentRight - 8;
-        groupBottom = groupTop + 17;
-        groupLayout = ModelSettingsGroupLayout.create(groupLeft, groupRight, groups.size(), GROUP_CHIP_GAP);
-        groupScrollOffset = Mth.clamp(groupScrollOffset, 0, groupLayout.maxScroll());
-        rowsLeft = contentLeft + 8;
-        rowsTop = groupBottom + 11;
+        groupRight = groupLeft + GROUP_COLUMN_W;
+        groupBottom = contentBottom - 8;
+        groupScrollOffset = Mth.clamp(groupScrollOffset, 0, groupMaxScroll());
+        rowsLeft = groupRight + 12;
+        rowsTop = contentTop + 10;
         rowsRight = renderPreview ? panelRight - previewWidth() - 12 : contentRight - 8;
         rowsBottom = contentBottom - 8;
         if (renderPreview) {
@@ -166,7 +172,11 @@ public class ModelSettingsScreen extends OptionScreen {
 
     @Override
     public void onClose() {
-        if (this.minecraft != null) this.minecraft.setScreen(parentScreen);
+        // 从轮盘打开设置时 ESC 直接退出所有界面，避免轮盘残留；从主面板打开时返回主面板。
+        if (this.minecraft != null) {
+            InputUtil.setScreen(parentScreen instanceof com.micaftic.morpher.client.gui.design.FoxScreen
+                    ? parentScreen : null);
+        }
     }
 
     @Override
@@ -236,45 +246,70 @@ public class ModelSettingsScreen extends OptionScreen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, this.width, this.height, RoulettePanelStyle.BG);
-        RoulettePanelStyle.glassPanel(g, panelLeft, panelTop, panelRight - panelLeft, panelBottom - panelTop);
-        RoulettePanelStyle.fill(g, panelLeft, panelTop, panelRight - panelLeft, 22, RoulettePanelStyle.PANEL_ACTIVE);
-        g.drawString(this.font, this.title, panelLeft + 8, panelTop + 7, RoulettePanelStyle.TEXT, false);
-        RoulettePanelStyle.iconButton(g, mouseX, mouseY, closeX, closeY, RoulettePanelStyle.Glyph.CLOSE, true);
+        FoxDraw.scrim(g, this.width, this.height, FoxPalette.BACKDROP);
+        FoxDraw.surface(g, panelLeft, panelTop, panelRight - panelLeft, panelBottom - panelTop,
+                FoxDraw.RADIUS_SHELL, FoxPalette.PANEL, 0x1AFFFFFF);
+        FoxDraw.textScaled(g, this.font, this.title, panelLeft + 14, panelTop + 9, 1.5f,
+                FoxPalette.TEXT);
+        boolean closeHover = RoulettePanelStyle.inside(mouseX, mouseY, closeX, closeY,
+                RoulettePanelStyle.ICON, RoulettePanelStyle.ICON);
+        FoxDraw.iconButton(g, FoxIcon.X, closeX, closeY, RoulettePanelStyle.ICON, closeHover, false);
 
-        RoulettePanelStyle.glassPanel(g, contentLeft, contentTop, contentRight - contentLeft, contentBottom - contentTop);
+        FoxDraw.surface(g, contentLeft, contentTop, contentRight - contentLeft,
+                contentBottom - contentTop, FoxDraw.RADIUS_PANEL, FoxPalette.SURFACE_1,
+                FoxPalette.OUTLINE);
         renderGroupChips(g, mouseX, mouseY);
         renderRows(g, mouseX, mouseY);
         renderExtras(g, mouseX, mouseY, partialTick);
         renderDropdown(g, mouseX, mouseY);
     }
 
+    /** 左侧分类列（与主设置同构）：选中项带强调条，悬停有底。 */
     private void renderGroupChips(GuiGraphics g, int mouseX, int mouseY) {
         if (groups.isEmpty()) return;
-        groupScrollOffset = Mth.clamp(groupScrollOffset, 0, groupLayout.maxScroll());
-        int contentMouseX = mouseX + groupScrollOffset;
+        groupScrollOffset = Mth.clamp(groupScrollOffset, 0, groupMaxScroll());
         g.enableScissor(groupLeft, groupTop, groupRight, groupBottom);
-        g.pose().pushPose();
-        g.pose().translate(-groupScrollOffset, 0, 0);
         for (int i = 0; i < groups.size(); i++) {
+            int[] rect = groupRect(i);
+            if (rect[1] + rect[3] <= groupTop || rect[1] >= groupBottom) {
+                continue;
+            }
             OptionGroup group = groups.get(i);
-            int x = groupLayout.chipLeft(i, 0);
-            int w = groupLayout.chipWidth(i);
             boolean selected = group == activeGroup;
-            boolean hover = RoulettePanelStyle.inside(contentMouseX, mouseY, x, groupTop, w, 15);
-            RoulettePanelStyle.fill(g, x, groupTop, w, 15, selected ? RoulettePanelStyle.RED_SOFT : hover ? RoulettePanelStyle.PANEL_HOVER : 0x55303030);
-            RoulettePanelStyle.drawCentered(g, this.font, Component.literal(RoulettePanelStyle.trim(this.font, group.getTitle().getString(), w - 6)), x + w / 2, groupTop + 4, selected ? 0xFFFFFFFF : RoulettePanelStyle.MUTED);
+            boolean hover = RoulettePanelStyle.inside(mouseX, mouseY, rect[0], rect[1], rect[2], rect[3]);
+            if (selected) {
+                FoxDraw.roundFill(g, rect[0], rect[1] + 2, 2, rect[3] - 4, 1, FoxPalette.ACCENT);
+                FoxDraw.roundFill(g, rect[0] + 2, rect[1], rect[2] - 2, rect[3],
+                        FoxDraw.RADIUS_CONTROL, FoxPalette.SURFACE_2);
+            } else if (hover) {
+                FoxDraw.roundFill(g, rect[0] + 2, rect[1], rect[2] - 2, rect[3],
+                        FoxDraw.RADIUS_CONTROL, FoxPalette.SURFACE_1);
+            }
+            FoxDraw.text(g, this.font,
+                    Component.literal(RoulettePanelStyle.trim(this.font, group.getTitle().getString(),
+                            rect[2] - 14)),
+                    rect[0] + 10, rect[1] + (rect[3] - 8) / 2,
+                    selected ? FoxPalette.ACCENT : hover ? FoxPalette.TEXT : FoxPalette.TEXT_SOFT);
         }
-        g.pose().popPose();
         g.disableScissor();
-        if (groupLayout.maxScroll() > 0) {
-            int trackLeft = groupLeft + 1;
-            int trackRight = groupRight - 1;
-            int trackW = trackRight - trackLeft;
-            int thumbW = Math.max(16, trackW * (groupRight - groupLeft) / Math.max(1, groupLayout.contentWidth()));
-            int thumbX = trackLeft + (int) ((trackW - thumbW) * groupScrollOffset / (double) groupLayout.maxScroll());
-            g.fill(thumbX, groupBottom - 1, thumbX + thumbW, groupBottom, 0xFFAAAAAA);
+        if (groupMaxScroll() > 0) {
+            int trackX = groupRight - 2;
+            int trackH = groupBottom - groupTop;
+            int thumbH = Math.max(16, trackH * trackH / Math.max(1, trackH + groupMaxScroll()));
+            int thumbY = groupTop + (int) ((trackH - thumbH) * groupScrollOffset / (double) groupMaxScroll());
+            FoxDraw.roundFill(g, trackX, groupTop, 2, trackH, 1, FoxPalette.SURFACE_2);
+            FoxDraw.roundFill(g, trackX, thumbY, 2, thumbH, 1, FoxPalette.SURFACE_5);
         }
+    }
+
+    private int groupMaxScroll() {
+        return Math.max(0, groups.size() * GROUP_ROW_H - Math.max(1, groupBottom - groupTop));
+    }
+
+    /** 第 index 个分类在左列里的矩形（含滚动偏移）。 */
+    private int[] groupRect(int index) {
+        return new int[]{groupLeft, groupTop + index * GROUP_ROW_H - groupScrollOffset,
+                Math.max(24, groupRight - groupLeft), GROUP_ROW_H - 2};
     }
 
     private void renderRows(GuiGraphics g, int mouseX, int mouseY) {
@@ -291,45 +326,50 @@ public class ModelSettingsScreen extends OptionScreen {
         }
         g.disableScissor();
         if (maxRowScroll > 0) {
-            int trackX = rowsRight - 2;
+            int trackX = rowsRight - 3;
             int trackH = rowsBottom - rowsTop - 2;
             int thumbH = Math.max(16, trackH * visible / Math.max(1, items.size()));
             int thumbY = rowsTop + 1 + (int) ((trackH - thumbH) * rowScrollOffset / Math.max(1, maxRowScroll));
-            g.fill(trackX, rowsTop + 1, trackX + 1, rowsBottom - 1, 0x60444444);
-            g.fill(trackX, thumbY, trackX + 1, thumbY + thumbH, 0xFFEDE1CC);
+            FoxDraw.roundFill(g, trackX, rowsTop + 1, 2, trackH, 1, FoxPalette.SURFACE_2);
+            FoxDraw.roundFill(g, trackX, thumbY, 2, thumbH, 1, FoxPalette.SURFACE_5);
         }
     }
 
     @SuppressWarnings("unchecked")
     private void renderSettingItem(GuiGraphics g, int mouseX, int mouseY, int x, int y, int w, SettingItem item, int index) {
-        RoulettePanelStyle.fill(g, x, y, w, 19, 0x44202020);
+        boolean rowHover = RoulettePanelStyle.inside(mouseX, mouseY, x, y, w, 19);
+        FoxDraw.roundFill(g, x, y, w, 19, FoxDraw.RADIUS_CARD,
+                rowHover ? FoxPalette.SURFACE_2 : 0x12F4F4F4);
         Component label = item.option.getLabel();
         if (item.kind == SettingKind.BOOL) {
-            g.drawString(this.font, Component.literal(RoulettePanelStyle.trim(this.font, label.getString(), w - 54)), x + 6, y + 6, RoulettePanelStyle.TEXT, false);
+            FoxDraw.text(g, this.font, Component.literal(FoxDraw.ellipsize(this.font,
+                    label.getString(), w - 62)), x + 8, y + 6, FoxPalette.TEXT);
             boolean value = Boolean.TRUE.equals(((Option<Boolean>) item.option).get());
-            int bx = x + w - 34;
-            RoulettePanelStyle.fill(g, bx, y + 4, 26, 11, value ? RoulettePanelStyle.RED_SOFT : 0x55303030);
-            RoulettePanelStyle.fill(g, bx + (value ? 15 : 2), y + 5, 9, 9, RoulettePanelStyle.TEXT);
+            FoxDraw.toggle(g, x + w - 33, y + 3, value, rowHover);
             return;
         }
         if (item.kind == SettingKind.RANGE) {
             int valueW = 48;
-            g.drawString(this.font, Component.literal(RoulettePanelStyle.trim(this.font, label.getString(), w - 116)), x + 6, y + 6, RoulettePanelStyle.TEXT, false);
-            RoulettePanelStyle.iconButton(g, mouseX, mouseY, x + w - 50, y + 1, RoulettePanelStyle.Glyph.MINUS, true);
-            RoulettePanelStyle.iconButton(g, mouseX, mouseY, x + w - 24, y + 1, RoulettePanelStyle.Glyph.PLUS, true);
-            RoulettePanelStyle.drawCentered(g, this.font, Component.literal(formatValue(((Option<Double>) item.option).get(), item.step)), x + w - 56 - valueW / 2, y + 6, RoulettePanelStyle.MUTED);
+            FoxDraw.text(g, this.font, Component.literal(FoxDraw.ellipsize(this.font,
+                    label.getString(), w - 124)), x + 8, y + 6, FoxPalette.TEXT);
+            FoxDraw.iconButton(g, FoxIcon.CHEVRON_LEFT, x + w - 50, y + 1, RoulettePanelStyle.ICON,
+                    RoulettePanelStyle.inside(mouseX, mouseY, x + w - 50, y + 1,
+                            RoulettePanelStyle.ICON, RoulettePanelStyle.ICON), false);
+            FoxDraw.iconButton(g, FoxIcon.CHEVRON_RIGHT, x + w - 24, y + 1, RoulettePanelStyle.ICON,
+                    RoulettePanelStyle.inside(mouseX, mouseY, x + w - 24, y + 1,
+                            RoulettePanelStyle.ICON, RoulettePanelStyle.ICON), false);
+            FoxDraw.textCentered(g, this.font, Component.literal(
+                            formatValue(((Option<Double>) item.option).get(), item.step)),
+                    x + w - 44 - valueW / 2, y + 6, FoxPalette.TEXT_SOFT);
             return;
         }
         int controlW = Math.min(190, Math.max(90, w / 3));
         int cx = x + w - controlW - 8;
-        g.drawString(this.font, Component.literal(RoulettePanelStyle.trim(this.font, label.getString(), cx - x - 12)), x + 6, y + 6, RoulettePanelStyle.TEXT, false);
-        boolean hover = RoulettePanelStyle.inside(mouseX, mouseY, cx, y + 2, controlW, 15);
-        RoulettePanelStyle.fill(g, cx, y + 2, controlW, 15, openDropdown == index ? RoulettePanelStyle.PANEL_ACTIVE : hover ? RoulettePanelStyle.PANEL_HOVER : 0x55303030);
-        RoulettePanelStyle.border(g, cx, y + 2, controlW, 15, openDropdown == index ? RoulettePanelStyle.RED : 0x33FFFFFF);
-        g.drawString(this.font, Component.literal(RoulettePanelStyle.trim(this.font, item.labelAt(currentIndex(item)), controlW - 18)), cx + 5, y + 6, 0xFFFFFFFF, false);
-        g.fill(cx + controlW - 10, y + 8, cx + controlW - 4, y + 9, RoulettePanelStyle.MUTED);
-        g.fill(cx + controlW - 9, y + 9, cx + controlW - 5, y + 10, RoulettePanelStyle.MUTED);
-        g.fill(cx + controlW - 8, y + 10, cx + controlW - 6, y + 11, RoulettePanelStyle.MUTED);
+        FoxDraw.text(g, this.font, Component.literal(FoxDraw.ellipsize(this.font,
+                label.getString(), cx - x - 16)), x + 8, y + 6, FoxPalette.TEXT);
+        boolean controlHover = RoulettePanelStyle.inside(mouseX, mouseY, cx, y + 2, controlW, 15);
+        FoxDraw.dropdown(g, this.font, Component.literal(item.labelAt(currentIndex(item))), cx, y + 2,
+                controlW, 15, controlHover, openDropdown == index);
     }
 
     private void renderDropdown(GuiGraphics g, int mouseX, int mouseY) {
@@ -344,7 +384,8 @@ public class ModelSettingsScreen extends OptionScreen {
         boolean scrollable = maxScroll > 0;
         int listW = scrollable ? b.w - 3 : b.w;
 
-        RoulettePanelStyle.secondaryGlassPanel(g, b.x, b.y, b.w, b.h);
+        FoxDraw.surface(g, b.x, b.y, b.w, b.h, FoxDraw.RADIUS_CONTROL, FoxPalette.MODAL,
+                0x2AFFFFFF);
         int current = currentIndex(item);
         for (int row = 0; row < b.visible; row++) {
             int i = row + dropdownScroll;
@@ -352,17 +393,23 @@ public class ModelSettingsScreen extends OptionScreen {
             int iy = b.y + 1 + row * DD_ITEM_H;
             boolean hover = RoulettePanelStyle.inside(mouseX, mouseY, b.x + 1, iy, listW - 2, DD_ITEM_H);
             boolean selected = i == current;
-            RoulettePanelStyle.fill(g, b.x + 1, iy, listW - 2, DD_ITEM_H, selected ? RoulettePanelStyle.PANEL_ACTIVE : hover ? RoulettePanelStyle.PANEL_HOVER : 0x00000000);
-            g.drawString(this.font, Component.literal(RoulettePanelStyle.trim(this.font, item.labelAt(i), listW - 10)), b.x + 5, iy + 4, selected ? 0xFFFFFFFF : RoulettePanelStyle.TEXT, false);
+            if (hover) {
+                FoxDraw.roundFill(g, b.x + 2, iy, listW - 4, DD_ITEM_H, 3, FoxPalette.HOVER);
+            } else if (selected) {
+                FoxDraw.roundFill(g, b.x + 2, iy, listW - 4, DD_ITEM_H, 3, FoxPalette.ACCENT_WASH);
+            }
+            FoxDraw.text(g, this.font, Component.literal(FoxDraw.ellipsize(this.font,
+                    item.labelAt(i), listW - 14)), b.x + 7, iy + 4,
+                    selected ? FoxPalette.ACCENT : hover ? FoxPalette.TEXT : FoxPalette.TEXT_SOFT);
         }
         if (scrollable) {
-            int trackX = b.x + b.w - 2;
+            int trackX = b.x + b.w - 3;
             int trackTop = b.y + 1;
             int trackH = b.h - 2;
             int thumbH = Math.max(12, trackH * b.visible / Math.max(1, b.total));
             int thumbY = trackTop + (int) ((long) (trackH - thumbH) * dropdownScroll / maxScroll);
-            g.fill(trackX, trackTop, trackX + 1, trackTop + trackH, 0x60444444);
-            g.fill(trackX, thumbY, trackX + 1, thumbY + thumbH, 0xFFEDE1CC);
+            FoxDraw.roundFill(g, trackX, trackTop, 2, trackH, 1, FoxPalette.SURFACE_2);
+            FoxDraw.roundFill(g, trackX, thumbY, 2, thumbH, 1, FoxPalette.SURFACE_5);
         }
     }
 
@@ -371,13 +418,17 @@ public class ModelSettingsScreen extends OptionScreen {
         if (!renderPreview) {
             return;
         }
-        RoulettePanelStyle.secondaryGlassPanel(g, previewLeft, previewTop, previewRight - previewLeft, previewBottom - previewTop);
+        FoxDraw.surface(g, previewLeft, previewTop, previewRight - previewLeft,
+                previewBottom - previewTop, FoxDraw.RADIUS_PANEL, FoxPalette.SURFACE_1,
+                FoxPalette.OUTLINE);
         renderPreview(g, partialTick);
     }
 
     @Override
     protected void renderHeaderActions(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        RoulettePanelStyle.iconButton(g, mouseX, mouseY, closeX, closeY, RoulettePanelStyle.Glyph.CLOSE, true);
+        boolean hover = RoulettePanelStyle.inside(mouseX, mouseY, closeX, closeY,
+                RoulettePanelStyle.ICON, RoulettePanelStyle.ICON);
+        FoxDraw.iconButton(g, FoxIcon.X, closeX, closeY, RoulettePanelStyle.ICON, hover, false);
     }
 
     @Override
@@ -392,18 +443,14 @@ public class ModelSettingsScreen extends OptionScreen {
     private void renderPreview(GuiGraphics g, float partialTick) {
         if (this.minecraft == null || this.minecraft.player == null) return;
         if (!(animatable instanceof LivingAnimatable<?> la)) return;
-        double scale = this.minecraft.getWindow().getGuiScale();
-        int sx = (int) (previewLeft * scale);
-        int sy = (int) (this.minecraft.getWindow().getHeight() - previewBottom * scale);
-        int sw = (int) ((previewRight - previewLeft) * scale);
-        int sh = (int) ((previewBottom - previewTop) * scale);
-        RenderSystem.enableScissor(sx, sy, sw, sh);
+        g.flush();
+        g.enableScissor(previewLeft, previewTop, previewRight, previewBottom);
         try {
             float cx = (previewLeft + previewRight) / 2.0f + offsetX;
             float cy = previewTop + (previewBottom - previewTop) * 0.65f + offsetY;
             renderPlayerForSettings(cx, cy, zoom, pitch, yaw, partialTick, la, RendererManager.getPlayerRenderer());
         } finally {
-            RenderSystem.disableScissor();
+            g.disableScissor();
         }
     }
 
@@ -560,8 +607,8 @@ public class ModelSettingsScreen extends OptionScreen {
             return true;
         }
         if (RoulettePanelStyle.inside(mouseX, mouseY, groupLeft, groupTop, groupRight - groupLeft, groupBottom - groupTop)
-                && groupLayout.maxScroll() > 0) {
-            groupScrollOffset = Mth.clamp((int) (groupScrollOffset - scrollY * 20), 0, groupLayout.maxScroll());
+                && groupMaxScroll() > 0) {
+            groupScrollOffset = Mth.clamp((int) (groupScrollOffset - scrollY * GROUP_ROW_H), 0, groupMaxScroll());
             openDropdown = -1;
             return true;
         }
@@ -578,12 +625,13 @@ public class ModelSettingsScreen extends OptionScreen {
     }
 
     private boolean handleGroupClick(double mouseX, double mouseY) {
-        if (groups.isEmpty() || !RoulettePanelStyle.inside(mouseX, mouseY, groupLeft, groupTop, groupRight - groupLeft, 15)) return false;
-        int contentMouseX = (int) mouseX + groupScrollOffset;
+        if (groups.isEmpty() || !RoulettePanelStyle.inside(mouseX, mouseY, groupLeft, groupTop,
+                groupRight - groupLeft, groupBottom - groupTop)) {
+            return false;
+        }
         for (int i = 0; i < groups.size(); i++) {
-            int x = groupLayout.chipLeft(i, 0);
-            int w = groupLayout.chipWidth(i);
-            if (RoulettePanelStyle.inside(contentMouseX, mouseY, x, groupTop, w, 15)) {
+            int[] rect = groupRect(i);
+            if (RoulettePanelStyle.inside(mouseX, mouseY, rect[0], rect[1], rect[2], rect[3])) {
                 activeGroup = groups.get(i);
                 rowScrollOffset = 0;
                 openDropdown = -1;
@@ -619,6 +667,7 @@ public class ModelSettingsScreen extends OptionScreen {
             }
             if (RoulettePanelStyle.inside(mouseX, mouseY, rowsLeft + rowW - 24, localY + 1, RoulettePanelStyle.ICON, RoulettePanelStyle.ICON)) {
                 option.setPending(clampToStep(current + item.stepValue(), item.min, item.max, item.stepValue()));
+                return true;
             }
             return true;
         }

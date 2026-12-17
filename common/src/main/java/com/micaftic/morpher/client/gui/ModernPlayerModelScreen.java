@@ -367,6 +367,10 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         if (STATE.secondaryPanel == ModelPanelState.SecondaryPanel.CONFIRM) {
             return true;
         }
+        if (STATE.textureMenuOpen) {
+            STATE.textureMenuScroll = Math.max(0, STATE.textureMenuScroll + step);
+            return true;
+        }
         switch (STATE.activeTab) {
             case MODEL -> STATE.modelScroll = Math.max(0, STATE.modelScroll + step);
             case FAKE_PLAYERS -> {
@@ -559,8 +563,8 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         int h = shell.toolbarH;
         int searchW = searchWidth();
         if (modelSearchBox != null) {
-            FoxDraw.fill(g, x, y, searchW, h, FoxPalette.SURFACE_2);
-            FoxDraw.outline(g, x, y, searchW, h, FoxPalette.OUTLINE);
+            FoxDraw.surface(g, x, y, searchW, h, FoxDraw.RADIUS_CONTROL, FoxPalette.SURFACE_2,
+                    FoxPalette.OUTLINE);
             modelSearchBox.setX(x);
             modelSearchBox.setY(y + (h - 16) / 2);
             modelSearchBox.setWidth(searchW);
@@ -701,29 +705,80 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
             registerHit(x + 4, nameY + 26, w - 8, 16, null, this::toggleSelectedStar);
         }
 
-        int applyH = 20;
-        int applyY = y + h - applyH - 6;
-        int materialY = applyY - 26;
-        if (materialY > nameY + 40) {
+        // 详情栏：材质下拉（列表）+ 不再放"应用模型"按钮 —— 单击卡片即应用，按钮多余。
+        int materialH = 20;
+        int materialY = y + h - materialH - 6;
+        if (assembly != null && materialY > nameY + 40) {
             Component material = Component.translatable("gui.foxmodelloader.model_panel.texture",
                     selectedTextureOrDefault(assembly));
             boolean hover = mouseX >= x + 4 && mouseX < x + w - 4 && mouseY >= materialY
-                    && mouseY < materialY + 20;
-            FoxDraw.dropdown(g, this.font, material, x + 4, materialY, w - 8, 20, hover, false);
-            registerHit(x + 4, materialY, w - 8, 20, null, this::cycleTexture);
+                    && mouseY < materialY + materialH;
+            FoxDraw.dropdown(g, this.font, material, x + 4, materialY, w - 8, materialH, hover,
+                    STATE.textureMenuOpen);
+            registerHit(x + 4, materialY, w - 8, materialH, null, this::toggleTextureMenu);
+            if (STATE.textureMenuOpen) {
+                renderTextureMenu(g, mouseX, mouseY, x + 4, materialY, w - 8, materialH, assembly, y);
+            }
+        } else {
+            STATE.textureMenuOpen = false;
         }
-        Component applyLabel = Component.translatable(isFakeTarget()
-                ? "gui.foxmodelloader.model_panel.apply_fake"
-                : "gui.foxmodelloader.model_panel.apply");
-        boolean applyHover = mouseX >= x + 4 && mouseX < x + w - 4 && mouseY >= applyY
-                && mouseY < applyY + applyH;
-        FoxDraw.primaryButton(g, this.font, applyLabel, x + 4, applyY, w - 8, applyH, applyHover);
-        registerHit(x + 4, applyY, w - 8, applyH, null, this::applySelectedModel);
+    }
+
+    /** 材质下拉：展开时在按钮上方/下方列出该模型的全部材质，点一项即应用。 */
+    private void renderTextureMenu(GuiGraphics g, int mouseX, int mouseY, int x, int y, int w,
+                                   int rowH, ModelAssembly assembly, int paneTop) {
+        List<String> textures = assembly.getTextureNames();
+        if (textures.isEmpty()) {
+            STATE.textureMenuOpen = false;
+            return;
+        }
+        int visible = Math.min(6, textures.size());
+        int itemH = 16;
+        int listH = visible * itemH + 6;
+        boolean below = y + rowH + listH < this.height - 8;
+        int listY = below ? y + rowH + 2 : y - listH - 2;
+        int maxScroll = Math.max(0, textures.size() - visible);
+        STATE.textureMenuScroll = Math.max(0, Math.min(maxScroll, STATE.textureMenuScroll));
+        if (listY < paneTop) {
+            listY = paneTop;
+        }
+        FoxDraw.surface(g, x, listY, w, listH, FoxDraw.RADIUS_CONTROL, FoxPalette.MODAL, 0x2AFFFFFF);
+        for (int i = 0; i < visible; i++) {
+            int index = STATE.textureMenuScroll + i;
+            if (index >= textures.size()) {
+                break;
+            }
+            String name = textures.get(index);
+            int itemY = listY + 3 + i * itemH;
+            boolean selected = name.equals(selectedTextureOrDefault(assembly));
+            boolean hover = mouseX >= x + 2 && mouseX < x + w - 2 && mouseY >= itemY
+                    && mouseY < itemY + itemH;
+            if (hover) {
+                FoxDraw.roundFill(g, x + 2, itemY, w - 4, itemH, 3, FoxPalette.HOVER);
+            } else if (selected) {
+                FoxDraw.roundFill(g, x + 2, itemY, w - 4, itemH, 3, FoxPalette.ACCENT_WASH);
+            }
+            FoxDraw.text(g, this.font,
+                    Component.literal(FoxDraw.ellipsize(this.font, name, w - 20)), x + 7, itemY + 4,
+                    selected ? FoxPalette.ACCENT : hover ? FoxPalette.TEXT : FoxPalette.TEXT_SOFT);
+            registerHit(x + 2, itemY, w - 4, itemH, null, () -> selectTexture(name));
+        }
+    }
+
+    private void toggleTextureMenu() {
+        STATE.textureMenuOpen = !STATE.textureMenuOpen;
+        STATE.textureMenuScroll = 0;
+    }
+
+    private void selectTexture(String name) {
+        STATE.selectedTextureId = name;
+        STATE.textureMenuOpen = false;
+        applySelectedTexture();
     }
 
     private void renderPreview(GuiGraphics g, ModelAssembly assembly, String modelId, int x, int y,
                                int w, int h, int mouseX, int mouseY) {
-        FoxDraw.fill(g, x, y, w, h, 0x66000000);
+        FoxDraw.roundFill(g, x, y, w, h, FoxDraw.RADIUS_CARD, 0x66000000);
         if (assembly == null) {
             FoxDraw.iconCentered(g, FoxIcon.BOX, x, y, w, h, 24, FoxPalette.SURFACE_5);
             return;
@@ -755,28 +810,13 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
             int centerX = x + w / 2;
             int centerY = y + h / 2;
             int half = Math.max(24, Math.min(w, h) / 2);
-            ModelPreviewRenderer.renderLivingEntityPreview(x + w / 2.0f, y + h - 6.0f, scale, 0.0f,
+            ModelPreviewRenderer.renderLivingEntityPreview(g, centerX - half, centerY - half,
+                    centerX + half, centerY + half, x + w / 2.0f, y + h - 6.0f, scale, 0.0f,
                     previewEntity, RendererManager.getPlayerRenderer(), false, true,
-                    ModelPreviewRenderer.FRONT_FACING_YAW, centerX - half, centerY - half,
-                    centerX + half, centerY + half, mouseX, mouseY);
+                    ModelPreviewRenderer.FRONT_FACING_YAW, mouseX, mouseY);
         } catch (Exception ignored) {
             FoxDraw.iconCentered(g, FoxIcon.BOX, x, y, w, h, 24, FoxPalette.SURFACE_5);
         }
-    }
-
-    private void cycleTexture() {
-        ModelAssembly assembly = selectedAssembly();
-        if (assembly == null) {
-            return;
-        }
-        List<String> textures = assembly.getTextureNames();
-        if (textures.isEmpty()) {
-            return;
-        }
-        int index = textures.indexOf(selectedTextureOrDefault(assembly));
-        index = (index + 1) % textures.size();
-        STATE.selectedTextureId = textures.get(index);
-        applySelectedTexture();
     }
 
     // -------------------------------------------------------------- fake list
@@ -813,8 +853,8 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         int h = shell.toolbarH;
         int searchW = searchWidth();
         if (fakeSearchBox != null) {
-            FoxDraw.fill(g, x, y, searchW, h, FoxPalette.SURFACE_2);
-            FoxDraw.outline(g, x, y, searchW, h, FoxPalette.OUTLINE);
+            FoxDraw.surface(g, x, y, searchW, h, FoxDraw.RADIUS_CONTROL, FoxPalette.SURFACE_2,
+                    FoxPalette.OUTLINE);
             fakeSearchBox.setX(x);
             fakeSearchBox.setY(y + (h - 16) / 2);
             fakeSearchBox.setWidth(searchW);
@@ -835,7 +875,8 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         int top = shell.bodyTop;
         int bottom = shell.bodyBottom;
         int rowH = 35;
-        FoxDraw.fill(g, x, top, shell.contentW, 22, FoxPalette.SURFACE_2);
+        FoxDraw.roundFill(g, x, top, shell.contentW, 22, FoxDraw.RADIUS_CONTROL,
+                FoxPalette.SURFACE_2);
         int[] columns = fakeColumns(x, shell.contentW);
         FoxDraw.text(g, this.font, Component.translatable("gui.foxmodelloader.model_panel.fake"),
                 columns[0], top + 7, FoxPalette.TEXT_FAINT);
@@ -854,7 +895,8 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         int rows = Math.max(1, (bottom - listTop) / rowH);
         int maxScroll = Math.max(0, entries.size() - rows);
         STATE.fakeScroll = Math.max(0, Math.min(maxScroll, STATE.fakeScroll));
-        FoxDraw.fill(g, x, listTop, shell.contentW, bottom - listTop, FoxPalette.SURFACE_1);
+        FoxDraw.surface(g, x, listTop, shell.contentW, bottom - listTop, FoxDraw.RADIUS_PANEL,
+                FoxPalette.SURFACE_1, FoxPalette.OUTLINE);
         if (entries.isEmpty()) {
             FoxDraw.text(g, this.font,
                     Component.translatable("gui.foxmodelloader.model_panel.fake_empty"), x + 10,
@@ -866,7 +908,7 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
             boolean selected = entry.uuid().toString().equals(STATE.fakeTargetUuid);
             boolean hover = mouseX >= x && mouseX < x + shell.contentW && mouseY >= rowY
                     && mouseY < rowY + rowH - 1;
-            FoxDraw.fill(g, x, rowY, shell.contentW, rowH - 1,
+            FoxDraw.roundFill(g, x, rowY, shell.contentW, rowH - 1, FoxDraw.RADIUS_CARD,
                     selected ? FoxPalette.SURFACE_3 : hover ? FoxPalette.SURFACE_2 : 0x00000000);
             if (selected) {
                 FoxDraw.fill(g, x, rowY, 2, rowH - 1, FoxPalette.ACCENT);
@@ -1059,6 +1101,7 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
 
     @Override
     public void clickEntry(ModelEntry entry) {
+        STATE.textureMenuOpen = false;
         if (entry.folder()) {
             STATE.currentPath = entry.modelId();
             STATE.modelScroll = 0;
@@ -1398,14 +1441,11 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         });
     }
 
-    void openHudLayout(boolean modern) {
+    void openHudLayout() {
         InputUtil.setScreen(new HudLayoutScreen(this,
-                Component.translatable(modern
-                        ? "gui.foxmodelloader.modern_hud_layout.title"
-                        : "gui.foxmodelloader.classic_hud_layout.title"),
-                modern ? com.micaftic.morpher.config.ExtraPlayerRenderConfig.MODERN_HUD_LAYOUT
-                        : com.micaftic.morpher.config.ExtraPlayerRenderConfig.CLASSIC_HUD_LAYOUT,
-                modern ? HudLayoutScreen.modernPreview() : HudLayoutScreen.classicPreview()));
+                Component.translatable("gui.foxmodelloader.classic_hud_layout.title"),
+                com.micaftic.morpher.config.ExtraPlayerRenderConfig.CLASSIC_HUD_LAYOUT,
+                HudLayoutScreen.classicPreview()));
     }
 
     void clearModelCaches() {

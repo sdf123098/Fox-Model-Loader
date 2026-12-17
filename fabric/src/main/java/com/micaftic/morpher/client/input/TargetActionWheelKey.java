@@ -5,8 +5,8 @@ import com.micaftic.morpher.client.gui.TargetActionSelectionScreen;
 import com.micaftic.morpher.core.api.PlatformAPI;
 import com.micaftic.morpher.core.api.client.KeyMappingFactory;
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.architectury.event.EventResult;
-import dev.architectury.event.events.client.ClientRawInputEvent;
+import com.micaftic.morpher.core.architectury.event.EventResult;
+import com.micaftic.morpher.core.architectury.event.events.client.ClientRawInputEvent;
 import net.minecraft.client.KeyMapping;
 
 import com.micaftic.morpher.util.InputUtil;

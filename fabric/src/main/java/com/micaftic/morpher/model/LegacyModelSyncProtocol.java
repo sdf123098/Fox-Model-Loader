@@ -1,7 +1,7 @@
 package com.micaftic.morpher.model;
 
 import com.micaftic.morpher.YesSteveModel;
-import dev.architectury.utils.GameInstance;
+import com.micaftic.morpher.core.architectury.utils.GameInstance;
 import com.micaftic.morpher.core.security.YSMByteBuf;
 import com.micaftic.morpher.core.security.YsmCrypt;
 import com.micaftic.morpher.mixin.ConnectionAccessor;

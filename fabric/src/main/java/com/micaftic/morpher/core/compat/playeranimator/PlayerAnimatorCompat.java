@@ -1,6 +1,5 @@
 package com.micaftic.morpher.core.compat.playeranimator;
 
-import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.client.player.AbstractClientPlayer;
 
 public final class PlayerAnimatorCompat {
@@ -8,13 +7,11 @@ public final class PlayerAnimatorCompat {
     private PlayerAnimatorCompat() {
     }
 
-    @ExpectPlatform
-    public static boolean isLoaded() {
-        throw new AssertionError();
+        public static boolean isLoaded() {
+        return com.micaftic.morpher.core.compat.playeranimator.fabric.PlayerAnimatorCompatImpl.isLoaded();
     }
 
-    @ExpectPlatform
-    public static boolean isPlayerAnimated(AbstractClientPlayer abstractClientPlayer) {
-        throw new AssertionError();
+        public static boolean isPlayerAnimated(AbstractClientPlayer abstractClientPlayer) {
+        return com.micaftic.morpher.core.compat.playeranimator.fabric.PlayerAnimatorCompatImpl.isPlayerAnimated(abstractClientPlayer);
     }
 }

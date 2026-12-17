@@ -6,7 +6,7 @@ import com.micaftic.morpher.core.api.PlatformAPI;
 import com.micaftic.morpher.core.compat.touhoulittlemaid.TouhouMaidCompat;
 import com.micaftic.morpher.model.ServerModelManager;
 import com.micaftic.morpher.network.NetworkHandler;
-import dev.architectury.event.events.common.LifecycleEvent;
+import com.micaftic.morpher.core.architectury.event.events.common.LifecycleEvent;
 
 public final class CommonEvent {
 

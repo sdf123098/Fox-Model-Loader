@@ -1,42 +1,46 @@
 package com.micaftic.morpher.client.renderer;
 
-import com.micaftic.morpher.config.ExtraPlayerRenderConfig;
-import com.micaftic.morpher.config.HudLayoutConfig;
 import com.micaftic.morpher.client.gui.HudLayoutScreen;
-import com.micaftic.morpher.client.renderer.modernhud.ModernHudRenderer;
+import com.micaftic.morpher.client.gui.design.FoxPanelScreen;
+import com.micaftic.morpher.client.gui.design.FoxScreen;
 import com.micaftic.morpher.client.renderer.preview.PaperDollActivity;
 import com.micaftic.morpher.client.renderer.preview.PaperDollLayout;
 import com.micaftic.morpher.client.renderer.preview.PaperDollVisibilityPolicy;
+import com.micaftic.morpher.config.ExtraPlayerRenderConfig;
+import com.micaftic.morpher.config.HudLayoutConfig;
+import com.micaftic.morpher.core.api.client.HudOverlay;
+import com.micaftic.morpher.core.gui.ModelSettingsScreen;
+import com.micaftic.morpher.core.gui.OptionScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
-import com.micaftic.morpher.core.api.client.HudOverlay;
 
 public class ExtraPlayerOverlay implements HudOverlay {
     @Override
     public void render(GuiGraphics guiGraphics, Font font, float partialTick, int screenWidth, int screenHeight) {
-        Minecraft minecraft;
-        LocalPlayer localPlayer;
-        if ((localPlayer = (minecraft = Minecraft.getInstance()).player) == null || minecraft.screen instanceof HudLayoutScreen) {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer localPlayer = minecraft.player;
+        if (localPlayer == null
+                || minecraft.screen instanceof HudLayoutScreen
+                || minecraft.screen instanceof FoxScreen
+                || minecraft.screen instanceof FoxPanelScreen
+                || minecraft.screen instanceof OptionScreen) {
             return;
         }
-        if (ExtraPlayerRenderConfig.ENABLE_MODERN_HUD_RENDER.get()
-                && ModernHudRenderer.render(guiGraphics, localPlayer, partialTick, screenWidth, screenHeight)) {
+        if (ExtraPlayerRenderConfig.DISABLE_PLAYER_RENDER.get()) {
             return;
         }
-        if (ExtraPlayerRenderConfig.DISABLE_PLAYER_RENDER.get()) return;
         if (!shouldRenderClassicDoll(localPlayer, minecraft)) {
             return;
         }
-        // 锚点 + 偏移解析（§22.2 anchor）：默认 TOP_LEFT + 原像素值 = 历史行为。
         HudLayoutConfig layout = ExtraPlayerRenderConfig.CLASSIC_HUD_LAYOUT;
         float scale = layout.getScale();
         int dollWidth = Math.max(1, Math.round(scale));
         int dollHeight = Math.max(1, Math.round(scale * 2.0f));
         PaperDollLayout.Position position = PaperDollLayout.resolve(
                 anchor(), screenWidth, screenHeight, layout.getX(), layout.getY(), dollWidth, dollHeight);
-        ModelPreviewRenderer.renderPlayerOverlay(guiGraphics, localPlayer, position.x(), position.y(), scale, layout.getYaw(), -500, partialTick);
+        ModelPreviewRenderer.renderPlayerOverlay(guiGraphics, localPlayer, position.x(), position.y(), scale, layout.getYaw(), -500, partialTick, false);
     }
 
     /** 经典 HUD 小人可见性（§22.2 auto-hide / F5 hide / 动作可见性）。默认配置恒返回 true。 */

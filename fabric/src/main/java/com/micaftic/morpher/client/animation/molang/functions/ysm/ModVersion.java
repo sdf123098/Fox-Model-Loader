@@ -3,7 +3,7 @@ package com.micaftic.morpher.client.animation.molang.functions.ysm;
 import com.micaftic.morpher.YesSteveModel;
 import com.micaftic.morpher.molang.runtime.ExecutionContext;
 import com.micaftic.morpher.molang.runtime.Function;
-import dev.architectury.platform.Platform;
+import com.micaftic.morpher.core.architectury.platform.Platform;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

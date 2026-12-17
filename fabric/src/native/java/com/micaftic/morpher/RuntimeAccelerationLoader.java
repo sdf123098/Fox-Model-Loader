@@ -2,7 +2,7 @@ package com.micaftic.morpher;
 
 import com.elfmcys.yesstevemodel.geckolib3.geo.render.built.GeoModel;
 import com.sun.jna.NativeLibrary;
-import dev.architectury.platform.Platform;
+import com.micaftic.morpher.core.architectury.platform.Platform;
 import com.micaftic.morpher.core.api.PlatformAPI;
  import com.micaftic.morpher.core.nativeutil.NativeArtifactVerifier;
  import com.micaftic.morpher.core.nativeutil.NativeArtifactVerifier.NativeArtifact;
@@ -222,7 +222,7 @@ public final class RuntimeAccelerationLoader {
     private static @Nullable byte[] downloadFromReleases(TargetPlatform platform) throws IOException {
         String version = "1.0.0";
         try {
-            Class<?> platformClass = Class.forName("dev.architectury.platform.Platform");
+            Class<?> platformClass = Class.forName("com.micaftic.morpher.core.architectury.platform.Platform");
             Object mod = platformClass.getMethod("getMod", String.class).invoke(null, "foxmodelloader");
             if (mod != null) {
                 version = (String) mod.getClass().getMethod("getVersion").invoke(mod);

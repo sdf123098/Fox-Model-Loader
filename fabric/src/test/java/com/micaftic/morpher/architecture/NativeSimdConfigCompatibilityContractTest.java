@@ -16,7 +16,7 @@ class NativeSimdConfigCompatibilityContractTest {
                 "config", "GeneralConfig.java")));
         assertTrue(config.contains("enum NativeSimdPolicy"));
         assertTrue(config.contains("NATIVE_SIMD_POLICY"));
-        assertTrue(config.contains("safeGet(ForgeConfigSpec.EnumValue"));
+        assertTrue(config.contains("safeGet(YsmTomlConfigSpec.EnumValue"));
 
         String log = Files.readString(find(Path.of(
                 "common", "src", "main", "java", "com", "micaftic", "morpher",

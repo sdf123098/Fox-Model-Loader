@@ -3,7 +3,7 @@ package com.micaftic.morpher.core.config;
 import com.micaftic.morpher.config.GeneralConfig;
 import com.micaftic.morpher.config.ServerConfig;
 import com.micaftic.morpher.core.render.NativeSimdPolicy;
-import net.minecraftforge.common.ForgeConfigSpec;
+import com.micaftic.morpher.core.config.YsmTomlConfigSpec;
 
 import java.util.List;
 
@@ -111,7 +111,7 @@ public final class ConfigPolicies {
         return new AudioPolicy(decimal(GeneralConfig.SOUND_VOLUME, 100.0));
     }
 
-    private static boolean bool(ForgeConfigSpec.BooleanValue value, boolean fallback) {
+    private static boolean bool(YsmTomlConfigSpec.BooleanValue value, boolean fallback) {
         try {
             return value == null ? fallback : value.get();
         } catch (Exception ignored) {
@@ -119,7 +119,7 @@ public final class ConfigPolicies {
         }
     }
 
-    private static int integer(ForgeConfigSpec.IntValue value, int fallback) {
+    private static int integer(YsmTomlConfigSpec.IntValue value, int fallback) {
         try {
             return value == null ? fallback : value.get();
         } catch (Exception ignored) {
@@ -127,7 +127,7 @@ public final class ConfigPolicies {
         }
     }
 
-    private static double decimal(ForgeConfigSpec.DoubleValue value, double fallback) {
+    private static double decimal(YsmTomlConfigSpec.DoubleValue value, double fallback) {
         try {
             return value == null ? fallback : value.get();
         } catch (Exception ignored) {
@@ -135,7 +135,7 @@ public final class ConfigPolicies {
         }
     }
 
-    private static <T> T value(ForgeConfigSpec.ConfigValue<T> value, T fallback) {
+    private static <T> T value(YsmTomlConfigSpec.ConfigValue<T> value, T fallback) {
         try {
             T result = value == null ? null : value.get();
             return result == null ? fallback : result;

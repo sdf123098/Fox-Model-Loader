@@ -1,18 +1,18 @@
 package com.micaftic.morpher.config;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import com.micaftic.morpher.core.config.YsmTomlConfigSpec;
 
 public class LoadingStateConfig {
 
-    public static ForgeConfigSpec.BooleanValue DISABLE_LOADING_STATE_SCREEN;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_LOADING_STATE_SCREEN;
 
-    public static ForgeConfigSpec.EnumValue<Position> LOADING_STATE_POSITION;
+    public static YsmTomlConfigSpec.EnumValue<Position> LOADING_STATE_POSITION;
 
-    public static ForgeConfigSpec.IntValue LOADING_STATE_OFFSET_X;
+    public static YsmTomlConfigSpec.IntValue LOADING_STATE_OFFSET_X;
 
-    public static ForgeConfigSpec.IntValue LOADING_STATE_OFFSET_Y;
+    public static YsmTomlConfigSpec.IntValue LOADING_STATE_OFFSET_Y;
 
-    public static ForgeConfigSpec.IntValue LOADING_STATE_AUTO_HIDE_SECONDS;
+    public static YsmTomlConfigSpec.IntValue LOADING_STATE_AUTO_HIDE_SECONDS;
 
     public enum Position {
         TOP_LEFT,
@@ -23,7 +23,7 @@ public class LoadingStateConfig {
         BOTTOM_RIGHT
     }
 
-    public static void define(ForgeConfigSpec.Builder builder) {
+    public static void define(YsmTomlConfigSpec.Builder builder) {
         builder.push("loading_state_screen");
         builder.comment("Whether to disable loading state screen");
         DISABLE_LOADING_STATE_SCREEN = builder.define("DisableLoadingStateScreen", false);

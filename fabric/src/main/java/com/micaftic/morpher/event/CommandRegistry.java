@@ -12,8 +12,8 @@ import com.google.common.collect.Sets;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
-import dev.architectury.event.events.client.ClientCommandRegistrationEvent;
-import dev.architectury.event.events.common.CommandRegistrationEvent;
+import com.micaftic.morpher.core.architectury.event.events.client.ClientCommandRegistrationEvent;
+import com.micaftic.morpher.core.architectury.event.events.common.CommandRegistrationEvent;
 import it.unimi.dsi.fastutil.objects.Object2ReferenceMap;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -73,12 +73,9 @@ public final class CommandRegistry {
     });
 
     public static void register() {
-        ClientCommandRegistrationEvent.EVENT.register((dispatcher, context) -> {
-            if (!YesSteveModel.isAvailable()) {
-                return;
-            }
-            OpenYSMClientCommand.registerClientCommands(dispatcher);
-        });
+        if (!PlatformAPI.isServer()) {
+            ClientCommandHook.register();
+        }
         CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) -> {
             if (!YesSteveModel.isAvailable()) {
                 RootCommand.registerFallbackCommands(dispatcher);
@@ -89,6 +86,17 @@ public final class CommandRegistry {
                 RootClientCommand.registerClientCommands(dispatcher);
             }
         });
+    }
+
+    private static final class ClientCommandHook {
+        private static void register() {
+            ClientCommandRegistrationEvent.EVENT.register((dispatcher, context) -> {
+                if (!YesSteveModel.isAvailable()) {
+                    return;
+                }
+                OpenYSMClientCommand.registerClientCommands(dispatcher);
+            });
+        }
     }
 
     private static String escapeIfRequired(String str) {

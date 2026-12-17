@@ -74,10 +74,8 @@ public class DisclaimerScreen extends FoxBaseScreen {
 
     private void drawFrame(GuiGraphics graphics) {
         FoxDraw.scrim(graphics, this.width, this.height, FoxPalette.BACKDROP);
-        FoxDraw.fill(graphics, shell.frameX, shell.frameY, shell.frameW, shell.frameH,
-                FoxPalette.FRAME);
-        FoxDraw.outline(graphics, shell.frameX, shell.frameY, shell.frameW, shell.frameH,
-                0x0DFFFFFF);
+        FoxDraw.surface(graphics, shell.frameX, shell.frameY, shell.frameW, shell.frameH,
+                FoxDraw.radius(shell.scale, FoxDraw.RADIUS_SHELL), FoxPalette.FRAME, 0x14FFFFFF);
         float scale = shell.compact ? 1.25f : 1.5f;
         FoxDraw.textScaled(graphics, this.font, this.heading, shell.titleX, shell.titleY, scale,
                 FoxPalette.TEXT);
@@ -92,8 +90,8 @@ public class DisclaimerScreen extends FoxBaseScreen {
     }
 
     private void drawCard(GuiGraphics graphics) {
-        FoxDraw.fill(graphics, cardX, cardY, cardW, cardH, FoxPalette.SURFACE_1);
-        FoxDraw.outline(graphics, cardX, cardY, cardW, cardH, FoxPalette.OUTLINE);
+        FoxDraw.surface(graphics, cardX, cardY, cardW, cardH, FoxDraw.RADIUS_PANEL,
+                FoxPalette.SURFACE_1, FoxPalette.OUTLINE);
 
         int innerX = cardX + CARD_INSET;
         int innerY = cardY + 17;

@@ -44,8 +44,8 @@ public final class PaperDollLayout {
      */
     public static Position resolve(Anchor anchor, int screenWidth, int screenHeight, int offsetX, int offsetY, int dollWidth, int dollHeight) {
         Anchor resolved = anchor == null ? Anchor.TOP_LEFT : anchor;
-        int column = resolved.ordinal() % 3; // 0=left 1=center 2=right
-        int row = resolved.ordinal() / 3;    // 0=top  1=middle 2=bottom
+        int column = resolved.ordinal() % 3;
+        int row = resolved.ordinal() / 3;
         int x;
         if (column == 0) {
             x = offsetX;

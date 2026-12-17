@@ -6,7 +6,7 @@ import com.micaftic.morpher.model.ServerModelManager;
 import com.micaftic.morpher.util.NetworkOnlineDebugLog;
 import com.micaftic.morpher.util.PlayerDataSaveBridge;
 import com.micaftic.morpher.util.PlayerModelSelectionStore;
-import dev.architectury.event.events.common.PlayerEvent;
+import com.micaftic.morpher.core.architectury.event.events.common.PlayerEvent;
 
 public final class PlayerLogoutEvent {
 

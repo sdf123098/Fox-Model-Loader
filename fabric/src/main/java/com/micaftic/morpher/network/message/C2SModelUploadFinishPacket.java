@@ -3,7 +3,7 @@ package com.micaftic.morpher.network.message;
 import com.micaftic.morpher.model.ServerModelManager;
 import com.micaftic.morpher.network.NetworkHandler;
 import com.micaftic.morpher.util.YSMThreadPool;
-import dev.architectury.utils.GameInstance;
+import com.micaftic.morpher.core.architectury.utils.GameInstance;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;

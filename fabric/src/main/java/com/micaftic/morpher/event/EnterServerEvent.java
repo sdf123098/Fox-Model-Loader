@@ -8,7 +8,7 @@ import com.micaftic.morpher.network.message.S2CSyncStarModelsPacket;
 import com.micaftic.morpher.network.message.S2CVersionCheckPacket;
 import com.micaftic.morpher.util.PlayerModelSelectionStore;
 import com.micaftic.morpher.util.PlayerStarModelsStore;
-import dev.architectury.event.events.common.PlayerEvent;
+import com.micaftic.morpher.core.architectury.event.events.common.PlayerEvent;
 
 public final class EnterServerEvent {
 

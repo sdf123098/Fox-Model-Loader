@@ -7,14 +7,14 @@ import com.micaftic.morpher.event.YsmEventBootstrap;
 import com.micaftic.morpher.util.obfuscate.Keep;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import dev.architectury.platform.Platform;
+import com.micaftic.morpher.core.architectury.platform.Platform;
 import com.micaftic.morpher.core.storage.ModelStoragePaths;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.fml.config.ModConfig;
+import com.micaftic.morpher.core.config.YsmTomlConfigSpec;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.micaftic.morpher.core.api.PlatformAPI;
@@ -68,8 +68,8 @@ public class YesSteveModel {
                 oldConfig.delete();
             }
         }
-        ConfigRegistration.register(MOD_ID, ModConfig.Type.CLIENT, GeneralConfig.buildSpec());
-        ConfigRegistration.register(MOD_ID, ModConfig.Type.SERVER, ServerConfig.buildSpec());
+        ConfigRegistration.register(MOD_ID, YsmTomlConfigSpec.Type.CLIENT, GeneralConfig.buildSpec());
+        ConfigRegistration.register(MOD_ID, YsmTomlConfigSpec.Type.SERVER, ServerConfig.buildSpec());
         if (!PlatformAPI.isServer()) {
             ModSoundEvents.REGISTER.register();
         }
