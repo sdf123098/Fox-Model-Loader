@@ -1,157 +1,86 @@
-# 绯绯狐的模型加载器：复兴
+# 绯绯狐的模型加载器：复兴（Fox Model Loader: Revival）
 
 <img src="common/src/main/resources/foxmodelloader.png" alt="绯绯狐的模型加载器：复兴" width="160">
 
-绯绯狐的模型加载器：复兴（Fox Model Loader: Revival）沿袭 Sparkle Morpher **1.2.9** 路线。模组 ID 与资源命名空间为 `foxmodelloader`，保留传统 Minecraft 服务端同步架构；联机共享模型需要服务器与客户端都安装模组。各模型自身的 ID 与 `.ysm` 格式保持兼容。
+绯绯狐的模型加载器：复兴（Fox Model Loader: Revival）沿袭 Sparkle Morpher **1.2.9** 路线。模组 ID 与资源命名空间为 `foxmodelloader`，保留传统 Minecraft 服务端同步架构；联机共享模型需要服务端与客户端均安装本模组。各模型自身 ID 与 `.ysm` / `.mxc` 格式保持兼容。
 
-当前版本：**2.2.0**，这是多加载器统一版本：Fabric 与 NeoForge 共享同一份源码树、同一套 Gradle 构建与同一条产物流水线。
+当前版本：**2.2.0** —— 全面整合 **SPM Core 1.4.0**、实现全版本**零三方前置**、`26.x` 统一 **Blaze3D GPU 蒙皮**，并完整覆盖 **Minecraft 1.20.1 – 26.4**（`Fabric` / `Forge` / `NeoForge`）。
 
 > [English](README.md) | **中文** | [日本語](README_ja.md) | [한국어](README_ko.md)
 
-**QQ:** 1104823534 | **Discord:** [点此加入](https://discord.gg/3KqK7USF39) | **Patreon:** [cw/Soid211](https://www.patreon.com/cw/Soid211) | **爱发电:** [Micaftic](https://afdian.com/a/Micaftic)
+**QQ 群:** 1104823534 | **Discord:** [点此加入](https://discord.gg/3KqK7USF39) | **Patreon:** [cw/Soid211](https://www.patreon.com/cw/Soid211) | **爱发电:** [Micaftic](https://afdian.com/a/Micaftic)
 
-Minecraft 综合自定义模型加载器，让玩家为角色挂载自定义模型、动画与音效——告别一成不变的方块小人。
-
-> 这是一个**综合模型加载器**：当前支持 `.ysm` 格式（基于 OpenYSM，MIT 许可）和 `.bbmodel` 格式（Blockbench），后续会陆续加入对其他主流模型格式的支持。
+Minecraft 综合自定义模型加载器，支持为玩家及部分实体、载具、投射物挂载自定义 3D 模型、动画控制器与音效，告别千篇一律的原版方块角色。
 
 ---
 
-## 发布政策（Release Policy）
+## 2.2.0 版本更新亮点（2026 年 12 月整合总览）
 
-项目采用**季度 LTS 风格更新**：每季度安排一个计划功能版本。必要时，可在季度版本之间发布维护版本，修复严重 bug、兼容性问题或安全问题。
+### 跨版本扩展与全版本零三方前置
+- **新增 Minecraft 1.20.1 移植版（Fabric 1.20.1 + Forge 47.3.0）**：完整支持 Java 17 工具链、Forge 原生 `Capability` 与 `SimpleChannel` 网络同步，修复 Forge `pack.mcmeta`、重锤标签与 HUD 预览模型法线光照偏暗问题。
+- **适配 Minecraft 26.4**：完成 26.4 双端迁移，修复命令树序列化导致进存档卡住、`/fmlr` 与 `/ysm` 命令补全及 PIP 预览居中等问题，并加入原生桌面文件选择器回退与退出前 GPU 资源释放。
+- **全系列零三方前置依赖**：彻底剥离外部 **Architectury API** 与 **Forge Config API Port**，改用内置轻量化 `core.architectury` 垫片与基于 NightConfig TOML 的 `YsmTomlConfigSpec`（完整兼容既有配置文件）。Fabric 端仅需标准 **Fabric API**（Cardinal Components 已内置）；Forge / NeoForge 端**无需任何前置库模组**。
+- **与 Sparkle Morpher 互斥声明**：在 `fabric.mod.json`、`neoforge.mods.toml` 与 `mods.toml` 中声明 `foxmodelloader` 与 `sparkle_morpher` 同实例双向互斥，防止误共装冲突（独立游戏目录实例互不干扰）。
 
-这一发布节奏是有意为之。项目优先考虑稳定性、兼容性和服务器部署的可预测性，不追求高频功能更新。
+### SPM Core 1.4.0 内核整合与 YSM 3.0（`.mxc`）
+- **内嵌 `spm-core 1.4.0`（17 模块）**：通过固定 SHA-256 清单校验，并隔离于 `com.micaftic.morpher.spmcore` 边界包下。
+- **支持 YSM 3.0 `.mxc` 容器与全格式统一路由**：支持 `.mxc` 扫描、导入、缓存、联机分发与列表筛选，统一覆盖 `.ysm`（含 crypto-v3 原生路由与空材质防护）、目录包、`.bbmodel`、Figura `.zip`、Bedrock 几何（`.geo.json`）、glTF/GLB 与 `.v3d`。
+- **`26.1.2 – 26.4` 全线迁移至 Blaze3D Texel GPU 蒙皮**：使用官方 `TEXEL_BUFFER` 多页 GPU 蒙皮渲染路径（高骨数模型不回落 CPU），在 26.4 彻底退役旧版 Raw GL 模型绘制路径。
 
-具体版本历史、发布说明与更新日志主要记录在 [Releases](https://github.com/sdf123098/Fox-Model-Loader/releases) 中。
+### 本地模型加载性能飞跃与卡片预览串模修复
+- **修复模型库卡片预览串模**：解决原生 `PictureInPictureRenderer` 在同尺寸卡片间复用并覆盖离屏纹理导致的"卡片背景对但 3D 模型错位成另一张卡"问题（`26.4` 启用独立 `CardPreviewTexturePool` 多槽位；`26.1.2–26.3` 通过 `GuiEntityPreviewCache` 实现按卡纹理隔离与单帧 3ms 刷新预算），并将面板被动渲染改为纯只读 `residentAssemblyOrNull`。
+- **模型优先选择加载**：由 FIFO 改为 `PriorityBlockingQueue` 优先级调度（点击选中/已装备模型 `CRITICAL_SELECTED` > 250ms 悬停门控 `INTERACTIVE_HOVER` > 当前页预热 `VISIBLE_PAGE_WARMUP` > 后台预加载 `BACKGROUND_PRELOAD`），配合单飞租约去重、失败指数退避与扫描代际校验。
+- **模型提前加载与加密硬盘缓存**：本地重载改为"先切换目录并恢复选择 → 优先加载已选/身上模型 → 后台分级预加载与磁盘预暖"；解析后的模型会写入 `cache/local/` 加密有界硬盘缓存（SHA-256 内容寻址，2 GiB / 512 文件 LRU 上限）。
 
-## 项目历史（Project History）
-
-Fox Model Loader 原先演化为 Sparkle Morpher。在 Sparkle Morpher **1.2.9** 之后，项目路线发生分叉。Fox Model Loader 从 **2.0** 开始，以 **Revival（复兴）** 身份恢复维护，继续保留传统 Minecraft 服务端同步架构。
-
-## 功能特性
-
-### 自定义玩家模型与皮肤
-
-用完全自定义的 3D 模型替换原版玩家模型。所有自定义模型在多人游戏中**对其他玩家可见**
-
-### 模型格式支持
-
-- **`.ysm`** — 基于 OpenYSM/YSMParser 的原生格式，支持完整骨骼模型与权重动画。
-- **`.bbmodel`** — 直接导入 Blockbench 项目文件。支持网格三角化（N 边形扇形三角化）、UV 归一化、面旋转、膨胀扩展、内嵌 Base64 纹理提取及 PNG IHDR 头解析。
-- **Figura 头像包** — 直接导入 Figura `.zip` 压缩包。内置 `ZipModelSniffer` 自动识别并分流 YSM 文件夹、Figura 头像和纯 BBModel 压缩包。
-
-### 动画系统
-
-- **动画转盘**（默认按键：Z）— 径向菜单快速切换当前模型的动作与动画。
-- **动画控制器** — 完整支持基于状态机的动画控制器，具备 `loop`（循环）、`once`（单次）和 `hold`（保持）播放模式。
-- **Molang 表达式** — 数据点同时支持原始数值和 Molang 表达式字符串，实现动态动画混合。
-
-### 音效系统
-
-播放模型内置的语音和音效，由技能或动作触发。音频采用 **Opus** 格式，通过内置 Java Concentus 解码器播放。
-
-### 多模型管理
-
-- 从本地文件、目录或 URL 导入模型，支持加速下载。
-- 按分组和收藏组织管理模型。
-- 自动目录扫描，识别 `.ysm`、`.zip` 和 `.bbmodel` 文件。
-
-### 服务端功能
-
-- 服务端可定义模型清单并下发至客户端。
-- 可配置黑名单（`config/foxmodelloader/blacklist.txt`）限制特定模型。
-- 通过 Cardinal Components 实体数据实现客户端-服务端模型状态同步。
-
-### 服务端带宽上限
-
-服主可以在 `config/foxmodelloader-server.toml` 中配置全局模型传输限速：
-
-```toml
-[server_scheduler]
-EnableGlobalBandwidthLimit = false
-BandwidthLimit = 5
-```
-
-`BandwidthLimit` 单位为 Mbps。开启 `EnableGlobalBandwidthLimit` 后，该上限会全局共享作用于服务端向客户端下发模型同步包，以及客户端向服务端上传模型分片；收藏同步等普通小包不受限速影响。
-
-### 模组兼容性
-
-兼容性取决于 Minecraft 版本、加载器和对方模组版本。当前适配状态：
-
-| 模组 | 当前状态 |
-| --- | --- |
-| Carpet / 假人提供模组 | 按运行时类识别假人，保留服务端授权的模型选择；不同移植版需要在对应版本验证。 |
-| Sodium | 使用 Minecraft 渲染路径，没有直接针对 Sodium 的 Mixin；源码检查不代表所有渲染组合都已实测。 |
-| Iris | 可选光影包与阴影阶段检测；Fabric 26.x 使用反射桥接，不打包 Iris API 类。 |
-| ParCool | NeoForge 有针对兼容 `Parkourability` API 的动作适配；Fabric 仍为未启用的占位实现。 |
-| Better Combat、Create、Curios 等历史适配 | 部分继承的适配器仍是占位实现，不能仅凭类名宣称完整支持。 |
-
-加载器差异、Mod ID 迁移和验证范围见[兼容性说明](MOD_ID_COMPATIBILITY.md)。可以同时安装与支持专用动作、饰品栏等功能是两种不同的兼容承诺。
-
-### 当前发布目标
-
-当前发布目标覆盖 Minecraft 1.21.1、26.1.2、26.2 的 Fabric 和 NeoForge。支持版本及对应下载以 [Releases](https://github.com/sdf123098/Fox-Model-Loader/releases) 为准。
-
-| 变体 | 加载器 | Minecraft |
-| --- | --- | --- |
-| Fox-Model-Loader-Fa1.21.1 | Fabric | 1.21.1 |
-| Fox-Model-Loader-Fa26.1.2 | Fabric | 26.1.2 |
-| Fox-Model-Loader-Fa26.2 | Fabric | 26.2 |
-| Fox-Model-Loader-Neo1.21.1 | NeoForge | 1.21.1 |
-| Fox-Model-Loader-Neo26.1.2 | NeoForge | 26.1.2 |
-| Fox-Model-Loader-Neo26.2 | NeoForge | 26.2 |
+### 界面打磨与内置默认模型替换
+- **内置默认模型更换为「绯英」**：整体替换内置 `default` 包，保留可选默认条目，并补回 `:lance` 长矛动作桥接动画与 `im.animation.json` 预设兼容。
+- **Fox UI 细节收口**：模型卡片采用 `object-fit: cover` 贴合与 `CARD_ART` 记忆防跳变；新增 **「显示原生动画卡片」**（`SHOW_NATIVE_MODEL_CARD`）开关；修复二级页（导入/分类）网格透出重影、设置页双箭头、经典列表圆角与详情栏长名字溢出，并同时注册 `/fmlr` 与 `/ysm` 命令。
+- **第一人称与武器渲染修复**：修复 `BladeLocator` 挂点被误判导致所有剑隐藏的问题、`26.3+` 手持物描边染色 bug，并新增第一人称手臂静态姿态兜底渲染（`renderStaticArm`）。
 
 ---
 
-## 工作原理
+## 发布政策与项目历史
 
-### 模型导入管线
+- **季度 LTS 风格节奏**：每个季度规划一次功能更新，并在必要时发布维护版本以修复关键漏洞或兼容性问题。
+- **项目历史**：Fox Model Loader 曾演进为 Sparkle Morpher，并在 **1.2.9** 后分叉发展；**2.0（Revival）** 起恢复独立维护并坚持传统的 Minecraft 服务端同步路线。历代发布与更新日志见 [Releases](https://github.com/sdf123098/Fox-Model-Loader/releases)。
 
-导入模型文件时，绯绯狐的模型加载器：复兴会执行智能处理管线：
+## 支持版本与下载矩阵
 
-1. **压缩包嗅探** — 按内容分类：YSM 文件夹、Figura 头像（含 `avatar.json` + `.bbmodel`）、纯 BBModel 压缩包或未知格式。
-2. **解析** — `.ysm` 文件经 YSMParser 处理；`.bbmodel` 文件由内置 `BBModelParser` 解析，处理大纲树、立方体/网格元素、纹理、动画和控制器状态。
-3. **转换** — 解析数据转换为引擎内部 `RawGeometry` 格式。N 顶点网格面经扇形三角化处理；UV 坐标按纹理分辨率归一化；压缩包中的外部 PNG 纹理优先于内嵌 Base64 源。
-4. **渲染** — 转换后的模型在玩家激活时替换原版渲染器，自动隐藏默认玩家模型。
+**2.2.0** 目前同时支持 **6 个 Minecraft 版本 × 2 种加载器（共 12 个平台目标）**，每个目标均提供含原生库的标准包与纯 Java 的 CurseForge 包：
 
-### BBModel 兼容性
+| Minecraft 版本 | Fabric | Forge / NeoForge | Java 要求 |
+| --- | --- | --- | --- |
+| 1.20.1 | Fabric 1.20.1 | MinecraftForge 47.3.0 | Java 17 |
+| 1.21.1 | Fabric 1.21.1 | NeoForge 21.1.x | Java 21 |
+| 26.1.2 | Fabric 26.1.2 | NeoForge 26.1.x | Java 25 |
+| 26.2 | Fabric 26.2 | NeoForge 26.2 | Java 25 |
+| 26.3 | Fabric 26.3 | NeoForge 26.3 | Java 25 |
+| 26.4 | Fabric 26.4 | NeoForge 26.4 | Java 25 |
 
-完整支持 Blockbench 格式，包括：
+- **标准版（`*.jar`）**：GitHub / Modrinth 默认推荐分发，内含重新构建的 6 平台 SIMD 原生库（Windows x64、Linux x64/arm64、macOS x64/arm64、Android arm64）。
+- **CurseForge 版（`*-curseforge.jar`）**：不含原生二进制文件的纯 Java 回退包。
 
-- 大纲树的嵌套骨骼层级与父子关系
-- 立方体和网格元素的正确面 UV 映射
-- 内嵌纹理（Base64）的 PNG 头尺寸检测
-- 动画播放与循环模式映射
-- Blockbench 5 "free" 格式兼容（精简大纲节点 + `groups[]` 回退）
-- 孤立元素处理（未被引用的元素自动归入默认骨骼）
+## 核心功能与联动
 
----
+- **全格式导入**：`.ysm` / `.mxc`（YSM 3.0）/ `.ysm` 文件夹 / `.bbmodel`（Blockbench 5 "free"、三角化、内嵌贴图）/ Figura `.zip` / Bedrock 几何 / glTF / `.v3d`。
+- **动画与音效**：状态机控制器（`loop` / `once` / `hold`）、动画转盘（默认 `Z` 键）、Molang 表达式、内置 Concentus Opus 语音解码。
+- **服务端联机与限速**：黑名单（`config/foxmodelloader/blacklist.txt`）、清单下发与上传同步，可在 `config/foxmodelloader-server.toml` 中设置全局带宽上限（`EnableGlobalBandwidthLimit` / `BandwidthLimit`）。
+- **第三方模组适配**：Carpet / 假人识别、Sodium、Iris / Oculus 光影检测，以及各版本对应的 ParCool / TaCZ / Touhou Little Maid 等可选兼容桥（详见 [MOD_ID_COMPATIBILITY.md](MOD_ID_COMPATIBILITY.md)）。
 
-## 架构
+## 依赖要求
 
-绯绯狐的模型加载器：复兴采用**公共核心 + 平台适配器**分层架构：
+- **Fabric**：仅需 `Fabric Loader` + `Fabric API` + 对应版本 Java，**无需安装 Architectury API 或 Forge Config API Port**（Cardinal Components 已通过 Jar-in-Jar 内置）。
+- **Forge (1.20.1) / NeoForge (1.21.1+)**：仅需对应加载器本身，开箱即用。
 
-- **`common`** — 所有变体共享的核心逻辑：模型解析、网格处理、压缩包嗅探、动画控制器、音频解码和 Molang 求值。
-- **`fabric`** / **`neoforge`** — 平台特定适配器，处理初始化、网络通信、组件注册和渲染钩子。
-- **原生渲染层** — 从本仓库源码重新构建的 SIMD 加速；详见[原生源码与构建来源](NATIVE_SOURCES.md)。
+## 源码构建
 
----
-
-## 依赖
-
-因构建变体而异——详见 `mods.toml`（NeoForge）或 `fabric.mod.json`（Fabric）。Fabric 变体需用户自行安装 Fabric API；其他依赖通过 Jar-in-Jar 内置。
-
----
+- 单版本构建：`1.20.1` 使用 Java 17，`1.21.1` 使用 Java 21，`26.x` 使用 Java 25，在对应版本目录执行 `./gradlew buildAll`（标准包）或 `./gradlew :fabric:build :neoforge:build -Pdist=curseforge`（1.20.1 为 `:forge:build`）。
+- 原生库构建说明见 [NATIVE_SOURCES.md](NATIVE_SOURCES.md)；工作区全量构建与核验：`python scripts/build_all.py` 与 `python scripts/verify_core_rollout.py full --build`。
 
 ## 致谢与许可
 
-- 基于 [OpenYSM](https://github.com/OpenYSM)（MIT 许可证）二次开发。
-- 使用 [OpenYSMDev/YSMParser](https://github.com/OpenYSMDev/YSMParser)（MIT）进行 `.ysm` 模型解析。
-- 默认模型库：[sdf123098/YSM-Model](https://github.com/sdf123098/YSM-Model)。
+- 基于 [OpenYSM](https://github.com/OpenYSM)（MIT 许可证）开发，集成了 [OpenYSMDev/YSMParser](https://github.com/OpenYSMDev/YSMParser)（MIT）与 `spm-core 1.4.0`。
+- 默认模型来源：[sdf123098/YSM-Model](https://github.com/sdf123098/YSM-Model)。
 - Blockbench 格式由 [JannisX11/Blockbench](https://github.com/JannisX11/blockbench) 开发。
 
 **许可证：** MIT
-
-## 构建
-
-1.21.1 使用 Java 21；26.x 使用 Java 25。标准包运行 `./gradlew build`，Java 回退包运行 `./gradlew build -Pdist=curseforge`。标准包内置重新构建的 SIMD 渲染库；CurseForge 包不包含本项目原生库。重建全部六个原生平台：`python scripts/rebuild-natives.py --zig <zig.exe> --ndk <Android NDK 根目录>`。详见[原生源码与构建来源](NATIVE_SOURCES.md)。
