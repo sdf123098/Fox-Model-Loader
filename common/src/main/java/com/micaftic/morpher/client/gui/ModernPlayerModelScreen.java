@@ -78,6 +78,7 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
     private String previewModelId = "";
     private String previewTextureId = "";
     private String pendingModelApplyId;
+    private long lastWarmLocalCardMillis;
     private net.minecraft.client.gui.screens.Screen returnScreen;
     private boolean rememberPlayerSelection;
     private Component status = Component.empty();
@@ -329,13 +330,14 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         controller.pollImports();
         if (pendingModelApplyId != null) {
             String pendingId = pendingModelApplyId;
-            controller.lookupAssembly(pendingId).ifPresent(assembly -> {
+            ModelAssembly ready = controller.residentAssemblyOrNull(pendingId);
+            if (ready != null) {
                 pendingModelApplyId = null;
                 if (pendingId.equals(STATE.selectedModelId)) {
-                    STATE.selectedTextureId = selectedTextureOrDefault(assembly);
-                    applyModelAndTexture(pendingId, STATE.selectedTextureId, assembly);
+                    STATE.selectedTextureId = selectedTextureOrDefault(ready);
+                    applyModelAndTexture(pendingId, STATE.selectedTextureId, ready);
                 }
-            });
+            }
         }
         if (modelSearchBox != null && !Objects.equals(STATE.modelSearchText, modelSearchBox.getValue())) {
             STATE.modelSearchText = modelSearchBox.getValue();
@@ -513,6 +515,8 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
                 : Math.max(1, ModelPickerLayout.cards(gridW, bodyH).capacity());
         int pages = Math.max(1, (entries.size() + cardsPerPage - 1) / cardsPerPage);
         STATE.modelScroll = Math.max(0, Math.min(pages - 1, STATE.modelScroll));
+        int pageStart = STATE.modelScroll * cardsPerPage;
+        warmLocalCards(entries, pageStart, cardsPerPage);
         ModelPickerLayout.Cards cards = ModelPickerLayout.cards(gridW, bodyH);
         if (listMode) {
             grid.renderList(g, mouseX, mouseY, x, top, gridW, bodyH, entries, STATE.modelScroll);
@@ -1118,9 +1122,10 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
                     ChatFormatting.YELLOW);
             return;
         }
-        ModelAssembly assembly = controller.assemblyOrNull(entry.modelId());
+        ModelAssembly assembly = controller.residentAssemblyOrNull(entry.modelId());
         if (assembly == null) {
             pendingModelApplyId = entry.modelId();
+            controller.prioritizeModelLoad(entry.modelId());
             setStatus(Component.translatable("gui.foxmodelloader.sync_hint.loading"),
                     ChatFormatting.YELLOW);
             return;
@@ -1720,9 +1725,43 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
         return this.font;
     }
 
+    private void warmLocalCards(List<ModelEntry> entries, int start, int count) {
+        long now = System.currentTimeMillis();
+        if (now - this.lastWarmLocalCardMillis < 250L || controller.isAnyLocalModelLoadInFlight()) {
+            return;
+        }
+        int end = Math.min(entries.size(), start + Math.max(0, count));
+        for (int i = start; i < end; i++) {
+            ModelEntry entry = entries.get(i);
+            if (entry.folder() || entry.locked() || "default".equals(entry.modelId())) {
+                continue;
+            }
+            if (controller.residentAssemblyOrNull(entry.modelId()) == null
+                    && controller.canAttemptWarmup(entry.modelId())) {
+                this.lastWarmLocalCardMillis = now;
+                controller.requestWarmupModelLoad(entry.modelId());
+                return;
+            }
+        }
+    }
+
     @Override
     public ModelAssembly assemblyOrNull(String modelId) {
         return controller.assemblyOrNull(modelId);
+    }
+
+    @Override
+    public ModelAssembly residentAssemblyOrNull(String modelId) {
+        return controller.residentAssemblyOrNull(modelId);
+    }
+
+    @Override
+    public void requestLazyLoad(String modelId, boolean hovered) {
+        if (hovered) {
+            controller.requestHoverModelLoad(modelId);
+        } else {
+            controller.requestWarmupModelLoad(modelId);
+        }
     }
 
     @Override
@@ -1733,6 +1772,24 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
     @Override
     public String textureFor(ModelAssembly assembly) {
         return selectedTextureOrDefault(assembly);
+    }
+
+    @Override
+    public String cardTextureFor(String modelId, ModelAssembly assembly) {
+        if (isSelected(modelId)) {
+            return selectedTextureOrDefault(assembly);
+        }
+        if (assembly == null) {
+            return "default";
+        }
+        List<String> textures = assembly.getTextureNames();
+        if (textures.isEmpty()) {
+            return "default";
+        }
+        if (textures.contains("default")) {
+            return "default";
+        }
+        return textures.get(0);
     }
 
     @Override
