@@ -50,7 +50,7 @@ final class FoxModelGrid {
         if (!nativeCardArtEnabled()) {
             return false;
         }
-        ModelAssembly assembly = host.assemblyOrNull(modelId);
+        ModelAssembly assembly = host.residentAssemblyOrNull(modelId);
         if (assembly != null) {
             ModelDisplayAssets assets = assembly.getTextureRegistry();
             boolean has = assets != null
@@ -68,9 +68,21 @@ final class FoxModelGrid {
 
         ModelAssembly assemblyOrNull(String modelId);
 
+        default ModelAssembly residentAssemblyOrNull(String modelId) {
+            return assemblyOrNull(modelId);
+        }
+
+        default void requestLazyLoad(String modelId, boolean hovered) {
+            assemblyOrNull(modelId);
+        }
+
         void markModelUsed(String modelId);
 
         String textureFor(ModelAssembly assembly);
+
+        default String cardTextureFor(String modelId, ModelAssembly assembly) {
+            return textureFor(assembly);
+        }
 
         ResourceLocation textureLocation(AbstractTexture texture, int fallbackWidth);
 
@@ -89,6 +101,7 @@ final class FoxModelGrid {
     private final List<PlayerPreviewEntity> pool = new ArrayList<>();
     private final List<String> poolModels = new ArrayList<>();
     private final List<String> poolTextures = new ArrayList<>();
+    private final LazyCardHoverGate hoverGate = new LazyCardHoverGate();
 
     FoxModelGrid(Host host) {
         this.host = host;
@@ -105,6 +118,7 @@ final class FoxModelGrid {
         pool.clear();
         poolModels.clear();
         poolTextures.clear();
+        hoverGate.reset();
     }
 
     /**
@@ -132,6 +146,16 @@ final class FoxModelGrid {
                 hoverIndex = start + i;
                 break;
             }
+        }
+        if (hoverIndex >= 0 && hoverIndex < entries.size()) {
+            ModelEntry hovered = entries.get(hoverIndex);
+            if (!hovered.folder() && !hovered.locked()
+                    && host.residentAssemblyOrNull(hovered.modelId()) == null
+                    && this.hoverGate.shouldTriggerLoad(hovered.modelId(), System.currentTimeMillis())) {
+                host.requestLazyLoad(hovered.modelId(), true);
+            }
+        } else {
+            this.hoverGate.reset();
         }
         for (int i = 0; i < cards.capacity() && start + i < entries.size(); i++) {
             int cx = x0 + (i % cards.cols()) * (cards.cellW() + ModelPickerLayout.CARD_GAP);
@@ -249,7 +273,7 @@ final class FoxModelGrid {
 
     private void drawModelCover(GuiGraphics g, int slot, String modelId, int cx, int cy, int cw,
                                 int ch, int coverH) {
-        ModelAssembly assembly = host.assemblyOrNull(modelId);
+        ModelAssembly assembly = host.residentAssemblyOrNull(modelId);
         if (assembly == null) {
             drawLoading(g, cx, cy, cw, coverH);
             return;
@@ -277,7 +301,7 @@ final class FoxModelGrid {
     private boolean drawFigure(GuiGraphics g, int slot, String modelId, ModelAssembly assembly,
                                int cx, int cy, int cw, int coverH) {
         try {
-            String textureId = host.textureFor(assembly);
+            String textureId = host.cardTextureFor(modelId, assembly);
             PlayerPreviewEntity entity = previewEntity(slot, modelId, textureId, assembly);
             if (entity == null) {
                 return false;

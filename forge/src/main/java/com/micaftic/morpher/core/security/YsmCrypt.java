@@ -35,7 +35,12 @@ public class YsmCrypt {
     }
 
     public static long[] calculateModelHashes(String modelHashStr, byte[] serverKey) {
-        byte[] data = (getModelCacheIdentity() + "\nmodel=" + modelHashStr).getBytes(StandardCharsets.UTF_8);
+        return calculateModelHashes(modelHashStr, serverKey, getModelCacheIdentity());
+    }
+
+    public static long[] calculateModelHashes(String modelHashStr, byte[] serverKey, String cacheIdentity) {
+        String identity = (cacheIdentity == null || cacheIdentity.isEmpty()) ? getModelCacheIdentity() : cacheIdentity;
+        byte[] data = (identity + "\nmodel=" + modelHashStr).getBytes(StandardCharsets.UTF_8);
         byte[] xored = mt19937Xor(data, serverKey, SEED_KEY_DERIVATION);
         CityHash ch = new CityHash();
         long hash1 = ch.hash64WithSeed(xored, SEED_CACHE_VERIFICATION);
