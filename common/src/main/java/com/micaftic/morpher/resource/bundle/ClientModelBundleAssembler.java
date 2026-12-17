@@ -75,6 +75,9 @@ public final class ClientModelBundleAssembler {
             }
             mainTextures.put(textureName, tex);
         }
+        if (mainTextures.isEmpty() && raw.mainEntity.mainModel != null) {
+            mainTextures.put("default", new OuterFileTexture(TextureDecoder.fallbackPng(), modelId));
+        }
         Map<String, OuterFileTexture> avatarTextures = new LinkedHashMap<>();
         for (RawYsmModel.RawMetadata.Author author : raw.metadata.authors) {
             if (author.avatarImage == null) continue;

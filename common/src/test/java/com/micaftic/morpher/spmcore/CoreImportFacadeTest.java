@@ -1,8 +1,10 @@
 package com.micaftic.morpher.spmcore;
 
+import com.micaftic.morpher.client.ClientModelInfo;
 import com.micaftic.morpher.core.model.CoreMigrationMode;
 import com.micaftic.morpher.core.model.ModelFormatRouter;
 import com.micaftic.morpher.core.model.ModelImportPort;
+import com.micaftic.morpher.resource.bundle.ClientModelBundleAssembler;
 import com.micaftic.morpher.resource.pojo.RawYsmModel;
 import org.junit.jupiter.api.Test;
 
@@ -58,6 +60,9 @@ class CoreImportFacadeTest {
         assertNotNull(raw.mainEntity.mainModel);
         assertFalse(raw.mainEntity.mainModel.bones.isEmpty());
         assertNotNull(raw.properties.sha256);
+
+        ClientModelInfo bundle = ClientModelBundleAssembler.buildParsedBundle(raw, "hero");
+        assertFalse(bundle.getMainModelData().getTextureMap().isEmpty());
     }
 
     @Test

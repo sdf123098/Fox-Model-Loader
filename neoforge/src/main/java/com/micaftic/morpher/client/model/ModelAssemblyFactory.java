@@ -238,7 +238,10 @@ public class ModelAssemblyFactory {
             textureList.add(texture);
             textureList.addAll(texture.getSuffixTextures().values());
         }
-        String defaultTextureName = (StringUtils.isEmpty(clientModelInfo.getInfo().getModelProperties().getDefaultTexture()) || !hierarchyData.getTextureMap().containsKey(clientModelInfo.getInfo().getModelProperties().getDefaultTexture())) ? hierarchyData.getTextureMap().getKeyAt(0) : clientModelInfo.getInfo().getModelProperties().getDefaultTexture();
+        String configuredDefaultTexture = clientModelInfo.getInfo().getModelProperties().getDefaultTexture();
+        String defaultTextureName = (!StringUtils.isEmpty(configuredDefaultTexture) && hierarchyData.getTextureMap().containsKey(configuredDefaultTexture))
+                ? configuredDefaultTexture
+                : (hierarchyData.getTextureMap().isEmpty() ? "" : hierarchyData.getTextureMap().getKeyAt(0));
         ModelActionProfile actionProfile = resolveActionProfile(sourceFormat);
         return new PlayerModelBundle(
                 mainModel,

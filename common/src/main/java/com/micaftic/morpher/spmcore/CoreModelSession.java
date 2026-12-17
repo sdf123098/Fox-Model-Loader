@@ -75,11 +75,16 @@ final class CoreModelSession implements AutoCloseable {
 
     static ModelSourceKind classify(byte[] data, String sourceName) {
         String name = entryName(sourceName);
-        if (name.toLowerCase(Locale.ROOT).endsWith(".mxc")) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".mxc")
+                || (data != null && dev.spm.core.format.mxc.AssetContainerReader.looksLikeMxc(data, data.length))) {
             return ModelSourceKind.YSM_V3_CONTAINER;
         }
         if (data != null && hasYsgpHeader(data)) {
             return ModelSourceKind.YSM_LEGACY_ARCHIVE;
+        }
+        if (data != null && hasYsmCompiledWireHeader(data)) {
+            return ModelSourceKind.YSM_COMPILED_WIRE;
         }
         if (data != null && isZipMagic(data)) {
             try {
@@ -87,6 +92,9 @@ final class CoreModelSession implements AutoCloseable {
             } catch (IOException | RuntimeException ignored) {
                 // Fall back to extension classification below.
             }
+        }
+        if (lower.endsWith(".ysm")) {
+            return ModelSourceKind.YSM_COMPILED_WIRE;
         }
         try {
             return PackageClassifier.classify(Set.of(new ResourceKey(name)));
@@ -425,7 +433,15 @@ final class CoreModelSession implements AutoCloseable {
     }
 
     static boolean hasYsgpHeader(byte[] data) {
-        return data.length >= 4 && data[0] == 'Y' && data[1] == 'S' && data[2] == 'G' && data[3] == 'P';
+        return data != null && data.length >= 4 && data[0] == 'Y' && data[1] == 'S' && data[2] == 'G' && data[3] == 'P';
+    }
+
+    static boolean hasYsmCompiledWireHeader(byte[] data) {
+        return data != null && data.length >= 7
+                && (data[0] & 0xFF) == 0xEF
+                && (data[1] & 0xFF) == 0xBB
+                && (data[2] & 0xFF) == 0xBF
+                && data[3] == 'Y' && data[4] == 'S' && data[5] == 'G' && data[6] == 'P';
     }
 
     static boolean isZipMagic(byte[] data) {

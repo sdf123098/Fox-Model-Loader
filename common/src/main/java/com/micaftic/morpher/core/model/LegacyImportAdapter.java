@@ -44,6 +44,10 @@ public final class LegacyImportAdapter implements ModelImportPort {
         if (payload == null || payload.length == 0) {
             return new ProbeResult("UNKNOWN", "UNSUPPORTED", false, -1, -1, -1, List.of("empty-payload"));
         }
+        if (lower.endsWith(".mxc") || looksLikeMxcHeader(payload)) {
+            return new ProbeResult("YSM_V3_CONTAINER", "LEGACY_UNSUPPORTED_MXC", true, -1, -1, -1,
+                    List.of("mxc-requires-core"));
+        }
         if (lower.endsWith(".ysm") || hasYsgpHeader(payload)) {
             return new ProbeResult("YSM_NATIVE", "YSM_NATIVE", true, -1, -1, -1, List.of());
         }
@@ -66,19 +70,42 @@ public final class LegacyImportAdapter implements ModelImportPort {
                 case UNKNOWN -> new ProbeResult("UNKNOWN", "UNKNOWN", true, -1, -1, -1, List.of("unknown-zip-layout"));
             };
         }
-        if (lower.endsWith(".mxc")) {
-            return new ProbeResult("YSM_V3_CONTAINER", "LEGACY_UNSUPPORTED_MXC", true, -1, -1, -1,
-                    List.of("mxc-requires-core"));
-        }
         return new ProbeResult("UNKNOWN", "UNKNOWN", false, -1, -1, -1, List.of());
     }
 
+    private static boolean looksLikeMxcHeader(byte[] payload) {
+        return payload != null && payload.length >= 10
+                && (payload[0] & 0xFF) == 0xEF
+                && (payload[1] & 0xFF) == 0xBB
+                && (payload[2] & 0xFF) == 0xBF
+                && payload[3] == 'Y'
+                && payload[4] == 'S'
+                && payload[5] == 'G'
+                && payload[6] == 'P'
+                && payload[7] == '2'
+                && payload[8] == '\n'
+                && payload[9] == '\n';
+    }
+
     private static boolean hasYsgpHeader(byte[] payload) {
-        return payload.length >= 4
+        if (payload == null || looksLikeMxcHeader(payload)) {
+            return false;
+        }
+        if (payload.length >= 4
                 && payload[0] == 'Y'
                 && payload[1] == 'S'
                 && payload[2] == 'G'
-                && payload[3] == 'P';
+                && payload[3] == 'P') {
+            return true;
+        }
+        return payload.length >= 7
+                && (payload[0] & 0xFF) == 0xEF
+                && (payload[1] & 0xFF) == 0xBB
+                && (payload[2] & 0xFF) == 0xBF
+                && payload[3] == 'Y'
+                && payload[4] == 'S'
+                && payload[5] == 'G'
+                && payload[6] == 'P';
     }
 
     private static boolean isZipHeader(byte[] payload) {
