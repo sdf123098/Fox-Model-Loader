@@ -84,42 +84,46 @@ class GltfVertexConsumerRendererTest {
         private int vertexCount;
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
+        public VertexConsumer vertex(double x, double y, double z) {
             vertexCount++;
             return this;
         }
 
         @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            return this;
-        }
-
-        public VertexConsumer setColor(int argb) {
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
             return this;
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
+        public VertexConsumer uv(float u, float v) {
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
+        public VertexConsumer overlayCoords(int u, int v) {
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
+        public VertexConsumer uv2(int u, int v) {
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
+        public VertexConsumer normal(float x, float y, float z) {
             return this;
         }
 
-        public VertexConsumer setLineWidth(float lineWidth) {
-            return this;
+        @Override
+        public void endVertex() {
+        }
+
+        @Override
+        public void defaultColor(int defaultR, int defaultG, int defaultB, int defaultA) {
+        }
+
+        @Override
+        public void unsetDefaultColor() {
         }
     }
 }

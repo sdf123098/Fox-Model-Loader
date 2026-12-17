@@ -200,7 +200,7 @@ public class GeneralConfig {
         WARN_REPEATED_ANIMATION_EVALUATION = builder.define("WarnRepeatedAnimationEvaluation", true);
         builder.comment("Reduce animation update rates for distant entities. Disabled by default for smoother animation.");
         ANIMATION_DISTANCE_LOD = builder.define("AnimationDistanceLod", false);
-        builder.comment("Use the incubating Java Vector API for part of the Java fallback renderer. Experimental, default off, and requires launching with --add-modules jdk.incubator.vector.");
+        builder.comment("Experimental Java Vector API renderer toggle. Disabled on Java 17 / Minecraft 1.20.1; falls back to standard or native JNI renderer.");
         EXPERIMENTAL_JAVA_VECTOR_RENDERER = builder.define("ExperimentalJavaVectorRenderer", false);
         builder.comment("Verbose resource station network/probe logging. Default off.");
         RESOURCE_STATION_MONITOR_LOG = builder.define("ResourceStationMonitorLog", false);

@@ -359,10 +359,10 @@ public class ModernPlayerModelScreen extends FoxScreen implements FoxModelGrid.H
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         int step = scrollY > 0 ? -1 : scrollY < 0 ? 1 : 0;
         if (step == 0 || shell == null) {
-            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+            return super.mouseScrolled(mouseX, mouseY, scrollY);
         }
         if (STATE.secondaryPanel == ModelPanelState.SecondaryPanel.CONFIRM) {
             return true;

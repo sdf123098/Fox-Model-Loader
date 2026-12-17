@@ -34,7 +34,7 @@ public class ReplacePlayerHandRenderEvent {
             if (context != null && context.isGltf()) {
                 cancelled[0] = RendererManager.getHandRenderer().renderHandItem(localPlayer, context, cap, arm,
                         poseStack, bufferSource, packedLight,
-                        Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+                        Minecraft.getInstance().getFrameTime());
                 return;
             }
             if (context == null || context.getAnimationBundle() == null || !hasArmBone(arm, context.getAnimationBundle().getArmModel())) {
@@ -42,7 +42,7 @@ public class ReplacePlayerHandRenderEvent {
             }
             cancelled[0] = RendererManager.getHandRenderer().renderHandItem(localPlayer, context, cap, arm,
                     poseStack, bufferSource, packedLight,
-                    Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+                    Minecraft.getInstance().getFrameTime());
         });
         return cancelled[0];
     }

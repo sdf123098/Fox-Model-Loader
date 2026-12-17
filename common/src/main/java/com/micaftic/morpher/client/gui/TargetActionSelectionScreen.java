@@ -367,7 +367,7 @@ public final class TargetActionSelectionScreen extends FoxPanelScreen {
     // ----------------------------------------------------------------- scroll
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (inside(mouseX, mouseY, tableX, tableY, tableW, bodyBottom() - tableY)) {
             int pageCount = pageCount();
             if (pageCount > 1) {
@@ -375,7 +375,7 @@ public final class TargetActionSelectionScreen extends FoxPanelScreen {
                 return true;
             }
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     private record TargetRow(UUID uuid, String name, boolean fakePlayer, String modelId) {

@@ -37,11 +37,11 @@ class MutualExclusionMetadataContractTest {
     }
 
     @Test
-    void neoforgeModsTomlDeclaresIncompatibleSparkleMorpher() throws IOException {
+    void forgeModsTomlDeclaresIncompatibleSparkleMorpher() throws IOException {
         Path repo = locateRepository();
-        String toml = Files.readString(repo.resolve("neoforge/src/main/resources/META-INF/neoforge.mods.toml"), StandardCharsets.UTF_8);
+        String toml = Files.readString(repo.resolve("forge/src/main/resources/META-INF/mods.toml"), StandardCharsets.UTF_8);
         assertTrue(NEOFORGE_INCOMPATIBLE_SPM.matcher(toml).find(),
-                "neoforge.mods.toml must declare sparkle_morpher as incompatible");
+                "mods.toml must declare sparkle_morpher as incompatible");
     }
 
     private static Path locateRepository() {

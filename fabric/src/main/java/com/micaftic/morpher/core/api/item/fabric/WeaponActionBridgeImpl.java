@@ -114,7 +114,7 @@ public final class WeaponActionBridgeImpl {
         if (!using) {
             return 0.0f;
         }
-        int duration = stack.getUseDuration(entity);
+        int duration = stack.getUseDuration();
         if (duration <= 0) {
             return 0.0f;
         }

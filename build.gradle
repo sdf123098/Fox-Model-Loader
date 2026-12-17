@@ -1,7 +1,7 @@
 plugins {
-    id 'fabric-loom' version '1.13.6' apply false
+    id 'fabric-loom' version '1.10.5' apply false
     id 'com.github.johnrengelman.shadow' version '8.1.1' apply false
-    id 'net.neoforged.moddev' version '2.0.141' apply false
+    id 'net.neoforged.moddev.legacyforge' version '2.0.141' apply false
 }
 
 apply from: rootProject.file('gradle/distribution.gradle')
@@ -16,10 +16,10 @@ allprojects {
     }
 }
 
-// :fabric owns the Fabric toolchain (fabric-loom). :neoforge owns the
-// ModDevGradle toolchain in neoforge/build.gradle and must never see fabric-loom here.
+// :fabric owns the Fabric toolchain (fabric-loom). :forge owns the
+// ModDevGradle LegacyDev toolchain in forge/build.gradle and must never see fabric-loom here.
 subprojects {
-    if (name == 'neoforge') {
+    if (name == 'forge') {
         return
     }
 
@@ -27,7 +27,7 @@ subprojects {
     apply plugin: 'maven-publish'
 
     base {
-        archivesName = "$rootProject.archives_name-fa1.21.1"
+        archivesName = "$rootProject.archives_name-fa1.20.1"
     }
 
     repositories {
@@ -76,19 +76,21 @@ subprojects {
     }
 
     java {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(17)
+        }
     }
 
     tasks.withType(JavaCompile).configureEach {
-        it.options.release = 21
+        it.options.release = 17
         it.options.compilerArgs.addAll([
                 '-Xlint:none',
                 '-Xlint:-deprecation',
                 '-Xlint:-removal',
                 '-Xlint:-unchecked',
-                '-nowarn',
-                '--add-modules', 'jdk.incubator.vector'
+                '-nowarn'
         ])
     }
 
@@ -112,6 +114,6 @@ subprojects {
 
 tasks.register('buildAll') {
     group = 'build'
-    description = 'Builds the Fabric and NeoForge artifacts for the selected distribution.'
-    dependsOn ':fabric:build', ':neoforge:build'
+    description = 'Builds the Fabric and Forge artifacts for the selected distribution.'
+    dependsOn ':fabric:build', ':forge:build'
 }

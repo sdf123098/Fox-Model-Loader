@@ -77,7 +77,7 @@ public class ParticleEffectUtil {
 
     private static void spawnParticles(Entity entity, String particleId, Vector3d offset, Vector3d delta, double speed, int count, int lifetime, boolean isAbsolute, RandomSource random) throws ExecutionException, CommandSyntaxException {
         ParticleOptions particleOptions = particleCache.get(particleId, () -> {
-            return ParticleArgument.readParticle(new StringReader(particleId), entity.level().registryAccess());
+            return ParticleArgument.readParticle(new StringReader(particleId), entity.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.PARTICLE_TYPE));
         });
 
         if (particleOptions == null) {

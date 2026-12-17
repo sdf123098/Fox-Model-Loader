@@ -331,8 +331,7 @@ public class InputStateKey {
                 || stack.is(ItemTagsConstants.TRIDENTS)
                 || stack.is(ItemTagsConstants.LANCES)
                 || stack.is(ItemTagsConstants.MACE)
-                || stack.is(Items.TRIDENT)
-                || stack.is(Items.MACE);
+                || stack.is(Items.TRIDENT);
     }
 
     private static boolean isLocalPlayer(LivingEntity entity) {

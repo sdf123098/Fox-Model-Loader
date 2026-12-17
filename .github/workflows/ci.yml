@@ -1,14 +1,14 @@
 # Fox Model Loader: Revival 2.0 §10 CI / Regression Gate
 # One repository now builds both loaders. A single checkout runs:
-#   python regressions (per loader) -> :fabric:build + :neoforge:build -> artifact smoke
+#   python regressions (per loader) -> :fabric:build + :forge:build -> artifact smoke
 # for the native distribution and again for the CurseForge distribution.
 name: CI
 
 on:
   push:
-    branches: ['1.21.1']
+    branches: ['1.20.1']
   pull_request:
-    branches: ['1.21.1']
+    branches: ['1.20.1']
   workflow_dispatch:
 
 concurrency:
@@ -25,16 +25,16 @@ jobs:
         include:
           - loader: fabric
             gradle_module: ':fabric'
-            jar_glob: 'fabric/build/libs/fox-model-loader-revival-*-fa1.21.1.jar'
-            curseforge_glob: 'fabric/build/libs/fox-model-loader-revival-*-fa1.21.1-curseforge.jar'
+            jar_glob: 'fabric/build/libs/fox-model-loader-revival-*-fa1.20.1.jar'
+            curseforge_glob: 'fabric/build/libs/fox-model-loader-revival-*-fa1.20.1-curseforge.jar'
             mod_meta: 'fabric.mod.json'
             env_loader: 'fabric'
-          - loader: neoforge
-            gradle_module: ':neoforge'
-            jar_glob: 'neoforge/build/libs/fox-model-loader-revival-*-neo1.21.1.jar'
-            curseforge_glob: 'neoforge/build/libs/fox-model-loader-revival-*-neo1.21.1-curseforge.jar'
-            mod_meta: 'META-INF/neoforge.mods.toml'
-            env_loader: 'neoforge'
+          - loader: forge
+            gradle_module: ':forge'
+            jar_glob: 'forge/build/libs/fox-model-loader-revival-*-forge1.20.1.jar'
+            curseforge_glob: 'forge/build/libs/fox-model-loader-revival-*-forge1.20.1-curseforge.jar'
+            mod_meta: 'META-INF/mods.toml'
+            env_loader: 'forge'
 
     steps:
       - name: Checkout
@@ -46,7 +46,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '17'
           cache: gradle
 
       - name: Mod ID compatibility regression

@@ -1,0 +1,160 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev.legacyforge'
+}
+
+def isCurseForgeDist = rootProject.ext.isCurseForgeDist
+
+base {
+    archivesName = "fox-model-loader-revival-forge1.20.1"
+}
+
+tasks.matching { it.name == 'reobfJar' }.configureEach {
+    archiveFileName = rootProject.ext.distributionArchiveName("fox-model-loader-revival-${project.version}-forge1.20.1")
+}
+
+tasks.named("jar") {
+    manifest.attributes([
+            "Specification-Title"   : mod_id,
+            "Specification-Vendor"  : mod_authors,
+            "Specification-Version" : "1",
+            "Implementation-Title"  : project.name,
+            "Implementation-Version": project.version,
+            "Implementation-Vendor" : mod_authors,
+            "MixinConfigs"          : "${mod_id}.mixins.json,${mod_id}_forge.mixins.json"
+    ])
+}
+
+repositories {
+    mavenLocal()
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+    maven { url = 'https://maven.creeperhost.net' }
+    maven { url = 'https://maven.neoforged.net/releases' }
+    maven { name = 'Sponge'; url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    maven { url = 'https://jitpack.io' }
+    mavenCentral()
+    flatDir { dirs rootProject.file('libs') }
+}
+
+legacyForge {
+    version = project.forge_version
+    validateAccessTransformers = true
+    addModdingDependenciesTo(sourceSets.test)
+
+    runs {
+        client {
+            client()
+            systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+mixin {
+    add sourceSets.main, "${mod_id}.refmap.json"
+    config "${mod_id}.mixins.json"
+    config "${mod_id}_forge.mixins.json"
+}
+
+sourceSets.main.java {
+    srcDir rootProject.file('common/src/main/java')
+    if (!isCurseForgeDist) {
+        srcDir rootProject.ext.distributionNativeJavaSourceDir
+        srcDir 'src/native/java'
+    }
+}
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    srcDir rootProject.file('common/src/main/resources')
+}
+sourceSets.test.java {
+    srcDir rootProject.file('common/src/test/java')
+}
+
+if (isCurseForgeDist) {
+    tasks.named('compileJava', JavaCompile) {
+        source = files(
+                fileTree(rootProject.file('common/src/main/java')),
+                fileTree('src/main/java'),
+                fileTree(rootProject.file('common/src/curseforge/java')),
+                fileTree('src/curseforge/java')
+        )
+    }
+}
+
+dependencies {
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // Optional at runtime. Used only to compile the TaCZ & SlashBlade 1.20.1 compatibility bridges.
+    modCompileOnly ':tacz-1.20.1-1.1.7-hotfix2'
+    modCompileOnly ':SlashBladeResharped-1.20.1-0.1.4-patched'
+
+    implementation "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
+    jarJar "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.12.1"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+java {
+    withSourcesJar()
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+processResources {
+    dependsOn rootProject.tasks.named('verifyNativeAbi')
+    def expandProps = [
+            'version'             : mod_version,
+            'mc_version'          : minecraft_version_range,
+            'forge_version'       : forge_version,
+            'mod_id'              : mod_id,
+            'loader_version_range': loader_version_range,
+            'forge_version_range' : forge_version_range,
+    ]
+
+    inputs.properties expandProps
+
+    filesMatching(['META-INF/mods.toml']) {
+        expand expandProps
+    }
+
+    from(rootProject.file('LICENSE')) {
+        rename { 'LICENSE' }
+    }
+
+    if (isCurseForgeDist) {
+        rootProject.ext.distributionResourceExcludes(delegate)
+    }
+}
+
+apply from: rootProject.file('gradle/spm-core-host.gradle')

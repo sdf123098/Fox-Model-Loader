@@ -103,7 +103,7 @@ if (project.name == 'fabric') {
         }
     }
 } else {
-    neoForge.runs.configureEach {
+    legacyForge.runs.configureEach {
         sceneProperties.each { property, systemName ->
             def value = providers.gradleProperty(property)
             if (value.isPresent()) systemProperty systemName, value.get()

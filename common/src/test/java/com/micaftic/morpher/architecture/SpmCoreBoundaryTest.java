@@ -56,13 +56,13 @@ class SpmCoreBoundaryTest {
         return List.of(
                 repository.resolve("common/src/main/java"),
                 repository.resolve("fabric/src/main/java"),
-                repository.resolve("neoforge/src/main/java"),
+                repository.resolve("forge/src/main/java"),
                 repository.resolve("common/src/native/java"),
                 repository.resolve("fabric/src/native/java"),
-                repository.resolve("neoforge/src/native/java"),
+                repository.resolve("forge/src/native/java"),
                 repository.resolve("common/src/curseforge/java"),
                 repository.resolve("fabric/src/curseforge/java"),
-                repository.resolve("neoforge/src/curseforge/java")
+                repository.resolve("forge/src/curseforge/java")
         );
     }
 

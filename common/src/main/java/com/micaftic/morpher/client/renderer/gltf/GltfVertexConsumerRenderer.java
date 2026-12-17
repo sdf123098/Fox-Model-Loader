@@ -168,8 +168,10 @@ public final class GltfVertexConsumerRenderer {
             if (!isFinite(vertex)) {
                 throw new IllegalArgumentException("glTF vertex contains a non-finite component at index " + index);
             }
-            int color = packColor(red * factor[0] * vertex.red(), green * factor[1] * vertex.green(),
-                    blue * factor[2] * vertex.blue(), alpha * factor[3] * vertex.alpha());
+            float cr = red * factor[0] * vertex.red();
+            float cg = green * factor[1] * vertex.green();
+            float cb = blue * factor[2] * vertex.blue();
+            float ca = alpha * factor[3] * vertex.alpha();
             Vector3f position = new Vector3f(vertex.x(), vertex.y(), vertex.z());
             Vector3f normal = new Vector3f(vertex.normalX(), vertex.normalY(), vertex.normalZ());
             pose.pose().transformPosition(position);
@@ -177,7 +179,8 @@ public final class GltfVertexConsumerRenderer {
             if (!isFinite(position) || !isFinite(normal)) {
                 throw new IllegalArgumentException("glTF vertex transform produced a non-finite component at index " + index);
             }
-            consumer.addVertex(position.x(), position.y(), position.z(), color,
+            consumer.vertex(position.x(), position.y(), position.z(),
+                    clamp01(cr), clamp01(cg), clamp01(cb), clamp01(ca),
                     vertex.u(), vertex.v(), packedOverlay, packedLight,
                     normal.x(), normal.y(), normal.z());
         }
@@ -195,15 +198,7 @@ public final class GltfVertexConsumerRenderer {
         return Float.isFinite(vector.x) && Float.isFinite(vector.y) && Float.isFinite(vector.z);
     }
 
-    private static int packColor(float red, float green, float blue, float alpha) {
-        int r = channel(red);
-        int g = channel(green);
-        int b = channel(blue);
-        int a = channel(alpha);
-        return a << 24 | r << 16 | g << 8 | b;
-    }
-
-    private static int channel(float value) {
-        return Math.round(Math.max(0, Math.min(1, value)) * 255);
+    private static float clamp01(float value) {
+        return Math.max(0.0f, Math.min(1.0f, value));
     }
 }

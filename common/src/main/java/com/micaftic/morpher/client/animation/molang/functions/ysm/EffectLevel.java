@@ -5,7 +5,6 @@ import com.micaftic.morpher.geckolib3.core.molang.context.IContext;
 import com.micaftic.morpher.geckolib3.core.molang.funciton.ContextFunction;
 import com.micaftic.morpher.mixin.client.ArrowEntityAccessor;
 import com.micaftic.morpher.molang.runtime.ExecutionContext;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
@@ -29,24 +28,22 @@ public class EffectLevel extends ContextFunction<Entity> {
             if (effectId != null) {
                 MobEffect mobEffect = BuiltInRegistries.MOB_EFFECT.get(effectId);
                 if (mobEffect != null) {
-                    Holder<MobEffect> effectHolder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(mobEffect);
                     if (context.entity().geoInstance() instanceof PlayerCapability cap
                             && !cap.isLocalPlayerModel()) {
-                        effects += cap.getPositionTracker().getEffectAmplifier(effectHolder);
-                    } else if (((IContext<?>)context.entity()).entity() instanceof LivingEntity) {
-                        MobEffectInstance mobEffectInstance = ((LivingEntity)((IContext<?>)context.entity()).entity())
-                                .getEffect(effectHolder);
+                        effects += cap.getPositionTracker().getEffectAmplifier(mobEffect);
+                    } else if (((IContext<?>) context.entity()).entity() instanceof LivingEntity living) {
+                        MobEffectInstance mobEffectInstance = living.getEffect(mobEffect);
                         if (mobEffectInstance != null) {
                             effects += mobEffectInstance.getAmplifier() + 1;
                         }
                     } else {
-                        if (!(((IContext<?>)context.entity()).entity() instanceof Arrow)) {
+                        if (!(((IContext<?>) context.entity()).entity() instanceof Arrow)) {
                             return null;
                         }
 
-                        for (MobEffectInstance mobEffectInstance : ((ArrowEntityAccessor)((IContext<?>)context.entity()).entity())
+                        for (MobEffectInstance mobEffectInstance : ((ArrowEntityAccessor) ((IContext<?>) context.entity()).entity())
                                 .getEffects()) {
-                            if (mobEffectInstance.getEffect().value() == mobEffect) {
+                            if (mobEffectInstance.getEffect() == mobEffect) {
                                 effects += mobEffectInstance.getAmplifier() + 1;
                                 break;
                             }

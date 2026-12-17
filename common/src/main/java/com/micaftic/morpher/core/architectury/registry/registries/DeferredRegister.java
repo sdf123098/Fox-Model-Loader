@@ -44,7 +44,7 @@ public class DeferredRegister<T> {
             return;
         }
         for (Entry<T> entry : entries) {
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(modId, entry.name());
+            ResourceLocation id = new ResourceLocation(modId, entry.name());
             if (!registry.containsKey(id)) {
                 Registry.register(registry, id, entry.value());
             }

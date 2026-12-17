@@ -35,6 +35,11 @@ public final class Pie {
         float span = endAngle - startAngle;
         int steps = Mth.clamp(Math.round(Math.abs(span) / 0.08f), 2, 96);
 
+        int a = (rgba >>> 24) & 0xFF;
+        int r = (rgba >>> 16) & 0xFF;
+        int g = (rgba >>> 8) & 0xFF;
+        int b = rgba & 0xFF;
+
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
@@ -43,15 +48,16 @@ public final class Pie {
 
         Matrix4f pose = graphics.pose().last().pose();
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder builder = tesselator.getBuilder();
+        builder.begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
         for (int i = 0; i <= steps; i++) {
             float angle = startAngle + (span * i) / steps;
             float cos = Mth.cos(angle);
             float sin = Mth.sin(angle);
-            builder.addVertex(pose, centerX + outerRadius * cos, centerY + outerRadius * sin, 0.0f).setColor(rgba);
-            builder.addVertex(pose, centerX + inner * cos, centerY + inner * sin, 0.0f).setColor(rgba);
+            builder.vertex(pose, centerX + outerRadius * cos, centerY + outerRadius * sin, 0.0f).color(r, g, b, a).endVertex();
+            builder.vertex(pose, centerX + inner * cos, centerY + inner * sin, 0.0f).color(r, g, b, a).endVertex();
         }
-        BufferUploader.drawWithShader(builder.buildOrThrow());
+        BufferUploader.drawWithShader(builder.end());
 
         RenderSystem.disableBlend();
     }

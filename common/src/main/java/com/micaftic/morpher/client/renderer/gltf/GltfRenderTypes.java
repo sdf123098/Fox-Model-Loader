@@ -3,7 +3,6 @@ package com.micaftic.morpher.client.renderer.gltf;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.Util;
-import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 
@@ -29,22 +28,32 @@ public final class GltfRenderTypes {
     }
 
     private static RenderType create(Key key) {
-        boolean translucent = key.alphaMode() == AlphaMode.BLEND;
-        RenderStateShard.ShaderStateShard shader = translucent
-                ? RenderStateShard.RENDERTYPE_ENTITY_TRANSLUCENT_SHADER
-                : RenderStateShard.RENDERTYPE_ENTITY_CUTOUT_SHADER;
-        RenderType.CompositeState state = RenderType.CompositeState.builder()
-                .setShaderState(shader)
-                .setTextureState(new RenderStateShard.TextureStateShard(key.texture(), false, false))
-                .setTransparencyState(translucent
-                        ? RenderStateShard.TRANSLUCENT_TRANSPARENCY
-                        : RenderStateShard.NO_TRANSPARENCY)
-                .setCullState(key.doubleSided() ? RenderStateShard.NO_CULL : RenderStateShard.CULL)
-                .setLightmapState(RenderStateShard.LIGHTMAP)
-                .setOverlayState(RenderStateShard.OVERLAY)
-                .createCompositeState(false);
-        return RenderType.create("foxmodelloader_gltf_" + key.alphaMode().name().toLowerCase(),
-                DefaultVertexFormat.NEW_ENTITY, topology(), 256, true, translucent, state);
+        return Access.build(key);
+    }
+
+    /** Subclasses RenderType to access protected RenderStateShard and CompositeState builders in 1.20.1. */
+    private static final class Access extends RenderType {
+        private Access() {
+            super("foxmodelloader_gltf_access", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.TRIANGLES,
+                    256, false, false, () -> {}, () -> {});
+        }
+
+        private static RenderType build(Key key) {
+            boolean translucent = key.alphaMode() == AlphaMode.BLEND;
+            ShaderStateShard shader = translucent
+                    ? RENDERTYPE_ENTITY_TRANSLUCENT_SHADER
+                    : RENDERTYPE_ENTITY_CUTOUT_SHADER;
+            CompositeState state = CompositeState.builder()
+                    .setShaderState(shader)
+                    .setTextureState(new TextureStateShard(key.texture(), false, false))
+                    .setTransparencyState(translucent ? TRANSLUCENT_TRANSPARENCY : NO_TRANSPARENCY)
+                    .setCullState(key.doubleSided() ? NO_CULL : CULL)
+                    .setLightmapState(LIGHTMAP)
+                    .setOverlayState(OVERLAY)
+                    .createCompositeState(false);
+            return create("foxmodelloader_gltf_" + key.alphaMode().name().toLowerCase(),
+                    DefaultVertexFormat.NEW_ENTITY, topology(), 256, true, translucent, state);
+        }
     }
 
     public enum AlphaMode {

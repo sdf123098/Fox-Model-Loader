@@ -3,27 +3,27 @@ package com.micaftic.morpher.core.api.network.fabric.client;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
-import com.micaftic.morpher.core.api.network.fabric.YSMPayload;
+import net.minecraft.resources.ResourceLocation;
 
 public final class YSMChannelClientImpl {
 
     private YSMChannelClientImpl() {
     }
 
-    public static void init() {
-        ClientPlayNetworking.registerGlobalReceiver(YSMPayload.TYPE, (payload, context) ->
+    public static void init(ResourceLocation channelId) {
+        ClientPlayNetworking.registerGlobalReceiver(channelId, (client, handler, buf, responseSender) ->
                 com.micaftic.morpher.core.api.network.fabric.YSMChannelImpl.dispatch(
-                        payload.buf(),
-                        new ClientPacketContext(context.client(), context.player().connection.getConnection())
+                        buf,
+                        new ClientPacketContext(client, handler.getConnection())
                 )
         );
     }
 
-    public static void sendToServer(FriendlyByteBuf buf) {
-        ClientPlayNetworking.send(new YSMPayload(buf));
+    public static void sendToServer(ResourceLocation channelId, FriendlyByteBuf buf) {
+        ClientPlayNetworking.send(channelId, buf);
     }
 
-    public static Packet<?> toServerboundPacket(FriendlyByteBuf buf) {
-        return ClientPlayNetworking.createC2SPacket(new YSMPayload(buf));
+    public static Packet<?> toServerboundPacket(ResourceLocation channelId, FriendlyByteBuf buf) {
+        return ClientPlayNetworking.createC2SPacket(channelId, buf);
     }
 }

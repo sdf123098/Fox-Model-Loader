@@ -53,21 +53,21 @@ if (rootProject.ext.isCurseForgeDist) {
 dependencies {
     // Loom 1.14 + JDK21 source remapping (Mercury) needs javax.annotation.
     implementation 'com.google.code.findbugs:jsr305:3.0.2'
-    // Optional at runtime. Used only to compile the TaCZ: Refabricated compatibility bridge.
-    modCompileOnly "maven.modrinth:1j76DVHU:sqMweCpe"
+    // Optional at runtime. Used only to compile the TaCZ: Refabricated 1.20.1 compatibility bridge.
+    modCompileOnly "maven.modrinth:1j76DVHU:LlLnMHGP"
     modImplementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
 
     modImplementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
 
-    modImplementation "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
-    modImplementation "org.ladysnake.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
-    include "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
-    include "org.ladysnake.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
+    modImplementation "dev.onyxstudios.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
+    modImplementation "dev.onyxstudios.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
+    include "dev.onyxstudios.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
+    include "dev.onyxstudios.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
 
     implementation "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
     include "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
 
-    modCompileOnly "maven.modrinth:iris:1.8.8+1.21.1-fabric"
+    modCompileOnly "maven.modrinth:iris:1.7.6+1.20.1"
     implementation "com.electronwill.night-config:core:3.9.0"
     implementation "com.electronwill.night-config:toml:3.9.0"
     include "com.electronwill.night-config:core:3.9.0"
@@ -104,7 +104,7 @@ shadowJar {
 
 remapJar {
     input.set shadowJar.archiveFile
-    archiveFileName = rootProject.ext.distributionArchiveName("fox-model-loader-revival-${project.version}-fa1.21.1")
+    archiveFileName = rootProject.ext.distributionArchiveName("fox-model-loader-revival-${project.version}-fa1.20.1")
 }
 
 apply from: rootProject.file('gradle/spm-core-host.gradle')

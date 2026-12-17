@@ -13,4 +13,4 @@ plugins {
 rootProject.name = 'foxmodelloader'
 
 include 'fabric'
-include 'neoforge'
+include 'forge'

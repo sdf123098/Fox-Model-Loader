@@ -458,8 +458,8 @@ public class ModelSettingsScreen extends OptionScreen {
     private static void renderPlayerForSettings(float x, float y, float scale, float pitch, float yaw, float partialTick, LivingAnimatable animatable, GeoReplacedEntityRenderer renderer) {
         ModelPreviewRenderer.setPreviewMode(true);
         LivingEntity livingEntity = (LivingEntity) animatable.getEntity();
-        org.joml.Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
-        modelViewStack.pushMatrix();
+        PoseStack modelViewStack = RenderSystem.getModelViewStack();
+        modelViewStack.pushPose();
         modelViewStack.translate(x, y, 1250.0f);
         modelViewStack.scale(1.0f, 1.0f, -1.0f);
         RenderSystem.applyModelViewMatrix();
@@ -513,7 +513,7 @@ public class ModelSettingsScreen extends OptionScreen {
             livingEntity.xRotO = oldXRotO;
             livingEntity.yHeadRot = oldHeadRot;
             livingEntity.yHeadRotO = oldHeadRotO;
-            modelViewStack.popMatrix();
+            modelViewStack.popPose();
             RenderSystem.applyModelViewMatrix();
             Lighting.setupFor3DItems();
             ModelPreviewRenderer.setPreviewMode(false);
@@ -590,7 +590,7 @@ public class ModelSettingsScreen extends OptionScreen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (openDropdown >= 0) {
             List<SettingItem> items = activeItems();
             if (openDropdown < items.size() && items.get(openDropdown).kind == SettingKind.RADIO) {

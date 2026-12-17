@@ -39,7 +39,7 @@ public class PlayerSkinTextureManager {
         }
         Player player = event.getPlayer();
         if (isDefaultSkin(event.getModelId()) && (player instanceof AbstractClientPlayer abstractClientPlayer)) {
-            location = abstractClientPlayer.getSkin().texture();
+            location = abstractClientPlayer.getSkinTextureLocation();
             if (location == null) {
                 location = getSkinTexture(event.getModelId());
             }

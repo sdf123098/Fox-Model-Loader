@@ -37,9 +37,9 @@ class ZeroExternalDepBoundaryTest {
                 repository.resolve("fabric/src/main/java"),
                 repository.resolve("fabric/src/native/java"),
                 repository.resolve("fabric/src/curseforge/java"),
-                repository.resolve("neoforge/src/main/java"),
-                repository.resolve("neoforge/src/native/java"),
-                repository.resolve("neoforge/src/curseforge/java")
+                repository.resolve("forge/src/main/java"),
+                repository.resolve("forge/src/native/java"),
+                repository.resolve("forge/src/curseforge/java")
         ), DEV_ARCHITECTURY);
         assertTrue(violations.isEmpty(), "Forbidden dev.architectury references: " + violations);
     }

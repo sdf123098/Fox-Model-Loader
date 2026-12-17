@@ -473,7 +473,7 @@ public class CustomRouletteEditorScreen extends FoxPanelScreen {
     // ---- Input -------------------------------------------------------------
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         int viewH = listBottom - listTop;
         if (inside(mouseX, mouseY, leftX, listTop, columnW, viewH)) {
             leftScroll = Mth.clamp(leftScroll - (int) (scrollY * ROW_H), 0,
@@ -485,7 +485,7 @@ public class CustomRouletteEditorScreen extends FoxPanelScreen {
                     Math.max(0, rightContentHeight() - viewH));
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     @Override

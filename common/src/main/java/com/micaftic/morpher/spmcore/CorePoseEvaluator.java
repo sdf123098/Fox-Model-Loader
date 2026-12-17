@@ -272,7 +272,7 @@ public final class CorePoseEvaluator implements PoseEvaluationPort {
                     return packedLight;
                 }
                 if (override >= 1.0f) {
-                    int level = Math.clamp(Math.round(override) - 1, 0, 15);
+                    int level = Math.max(0, Math.min(15, Math.round(override) - 1));
                     if (level == 0) {
                         return packedLight;
                     }

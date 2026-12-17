@@ -20,9 +20,9 @@ public abstract class FoxBaseScreen extends Screen {
         super(title);
     }
 
-    /** Suppresses vanilla 1.21.1 Screen.render background/blur so custom Fox chrome isn't overpainted. */
+    /** Suppresses vanilla Screen.renderBackground so custom Fox chrome isn't overpainted. */
     @Override
-    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(GuiGraphics guiGraphics) {
     }
 
     /** Public font accessor so helper classes in other packages can measure strings. */

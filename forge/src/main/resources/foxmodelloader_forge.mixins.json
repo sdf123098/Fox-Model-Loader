@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.micaftic.morpher.forge.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "foxmodelloader.refmap.json",
+  "client": [],
+  "mixins": []
+}

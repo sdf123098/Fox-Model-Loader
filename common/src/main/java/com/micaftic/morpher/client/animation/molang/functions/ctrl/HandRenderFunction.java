@@ -97,7 +97,7 @@ public class HandRenderFunction extends LivingEntityFunction {
             return result;
         }
         if (id.startsWith(PREFIX_ITEM_TAG)) {
-            TagKey<Item> tag = TagKey.create(Registries.ITEM, ResourceLocation.parse(strSubstring));
+            TagKey<Item> tag = TagKey.create(Registries.ITEM, new ResourceLocation(strSubstring));
             int result = itemBySlot.is(tag) ? 1 : 0;
             debugSwing(entity, hand, id, itemBySlot, "tag", result);
             return result;

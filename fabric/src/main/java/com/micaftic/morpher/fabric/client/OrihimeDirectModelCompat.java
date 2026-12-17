@@ -4,15 +4,11 @@ import com.micaftic.morpher.YesSteveModel;
 import com.micaftic.morpher.client.gui.ModernPlayerModelScreen;
 import com.micaftic.morpher.network.NetworkHandler;
 import com.micaftic.morpher.network.message.C2SSetMaidModelPacket;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.Entity;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -78,24 +74,6 @@ final class OrihimeDirectModelCompat {
             return;
         }
         // SPM 自有链路：发 C2SSetMaidModelPacket → server 端 MaidModelSync.applySelectedModel（含 auth 校验）
-        try {
-            NetworkHandler.sendToServer(new C2SSetMaidModelPacket(maid.getId(), modelId, texture == null ? "" : texture));
-            return;
-        } catch (Throwable ignored) {
-            // SPM 包不可用时回退官方女仆协议
-        }
-        try {
-            Class<?> packetClass = Class.forName(MODEL_PACKET, false,
-                    OrihimeDirectModelCompat.class.getClassLoader());
-            Constructor<?> constructor = packetClass.getConstructor(
-                    int.class, String.class, String.class, Component.class);
-            Object packet = constructor.newInstance(
-                    maid.getId(), modelId, texture == null ? "" : texture, Component.literal(modelId));
-            if (packet instanceof CustomPacketPayload payload) {
-                ClientPlayNetworking.send(payload);
-            }
-        } catch (Throwable ignored) {
-            // An unsupported Orihime version must not affect the model screen.
-        }
+        NetworkHandler.sendToServer(new C2SSetMaidModelPacket(maid.getId(), modelId, texture == null ? "" : texture));
     }
 }

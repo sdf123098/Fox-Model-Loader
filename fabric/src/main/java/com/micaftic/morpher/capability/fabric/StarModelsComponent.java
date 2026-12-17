@@ -1,11 +1,10 @@
 package com.micaftic.morpher.capability.fabric;
 
 import com.micaftic.morpher.capability.StarModelsCapability;
-import net.minecraft.core.HolderLookup;
+import dev.onyxstudios.cca.api.v3.component.Component;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import org.ladysnake.cca.api.v3.component.Component;
 
 public final class StarModelsComponent implements Component {
 
@@ -16,13 +15,13 @@ public final class StarModelsComponent implements Component {
     }
 
     @Override
-    public void readFromNbt(CompoundTag tag, HolderLookup.Provider provider) {
+    public void readFromNbt(CompoundTag tag) {
         ListTag list = tag.getList("StarModels", Tag.TAG_STRING);
         capability.deserializeNBT(list);
     }
 
     @Override
-    public void writeToNbt(CompoundTag tag, HolderLookup.Provider provider) {
+    public void writeToNbt(CompoundTag tag) {
         tag.put("StarModels", capability.serializeNBT());
     }
 }

@@ -20,7 +20,7 @@ public abstract class LivingRendererMixin extends EntityRenderer<LivingEntity> i
     @Unique
     public void tlm$renderNameTag(LivingEntity pEntity, float pEntityYaw, float pPartialTick, PoseStack pPoseStack, MultiBufferSource pBuffer, int pPackedLight) {
         if (this.shouldShowName(pEntity)) {
-            this.renderNameTag(pEntity, pEntity.getDisplayName(), pPoseStack, pBuffer, pPackedLight, pPartialTick);
+            this.renderNameTag(pEntity, pEntity.getDisplayName(), pPoseStack, pBuffer, pPackedLight);
         }
     }
 }

@@ -3,7 +3,6 @@ package com.micaftic.morpher.core.api.network.fabric;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
@@ -38,14 +37,10 @@ public final class YSMChannelImpl {
     public static void init(ResourceLocation id, String version) {
         channelId = id;
 
-        YSMPayload.initType(channelId);
-        PayloadTypeRegistry.playC2S().register(YSMPayload.TYPE, YSMPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(YSMPayload.TYPE, YSMPayload.CODEC);
-
-        ServerPlayNetworking.registerGlobalReceiver(YSMPayload.TYPE, (payload, context) ->
-                dispatch(payload.buf(), new ServerPacketContext(
-                        context.server(), context.player(),
-                        ((ServerCommonPacketListenerImplAccessor) context.player().connection).ysm$getConnection()
+        ServerPlayNetworking.registerGlobalReceiver(channelId, (server, player, handler, buf, responseSender) ->
+                dispatch(buf, new ServerPacketContext(
+                        server, player,
+                        ((ServerCommonPacketListenerImplAccessor) handler).ysm$getConnection()
                 ))
         );
 
@@ -53,7 +48,7 @@ public final class YSMChannelImpl {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> currentServer = null);
 
         if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
-            YSMChannelClientImpl.init();
+            YSMChannelClientImpl.init(channelId);
         }
     }
 
@@ -80,13 +75,16 @@ public final class YSMChannelImpl {
         if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT) {
             return;
         }
-        YSMChannelClientImpl.sendToServer(encode(packet));
+        if (channelId == null) {
+            return;
+        }
+        YSMChannelClientImpl.sendToServer(channelId, encode(packet));
     }
 
     /**
      * 客户端连接是否已注册 SPM payload channel。
      *
-     * <p>未装 SPM 的客户端（原版/NeoForge/低版本）未注册 {@code foxmodelloader}
+     * <p>未装 SPM 的客户端（原版/Forge/低版本）未注册 {@code foxmodelloader}
      * channel——向其发送会使 fabric {@code ServerPlayNetworking.send} 抛异常，
      * 服务器 tick 场景异常冒泡导致服务器崩溃。发送前必须检测。</p>
      */
@@ -101,7 +99,7 @@ public final class YSMChannelImpl {
         if (!canSendToClient(player)) {
             return;
         }
-        ServerPlayNetworking.send(player, new YSMPayload(encode(packet)));
+        ServerPlayNetworking.send(player, channelId, encode(packet));
     }
 
     public static void sendToAll(Object packet) {
@@ -111,7 +109,7 @@ public final class YSMChannelImpl {
         }
         for (ServerPlayer player : PlayerLookup.all(server)) {
             if (canSendToClient(player)) {
-                ServerPlayNetworking.send(player, new YSMPayload(encode(packet)));
+                ServerPlayNetworking.send(player, channelId, encode(packet));
             }
         }
     }
@@ -119,7 +117,7 @@ public final class YSMChannelImpl {
     public static void sendToTrackingEntity(Object packet, Entity entity) {
         for (ServerPlayer player : PlayerLookup.tracking(entity)) {
             if (canSendToClient(player)) {
-                ServerPlayNetworking.send(player, new YSMPayload(encode(packet)));
+                ServerPlayNetworking.send(player, channelId, encode(packet));
             }
         }
     }
@@ -127,23 +125,23 @@ public final class YSMChannelImpl {
     public static void sendToTrackingEntityAndSelf(Object packet, Player player) {
         for (ServerPlayer p : PlayerLookup.tracking(player)) {
             if (canSendToClient(p)) {
-                ServerPlayNetworking.send(p, new YSMPayload(encode(packet)));
+                ServerPlayNetworking.send(p, channelId, encode(packet));
             }
         }
         if (player instanceof ServerPlayer self && canSendToClient(self)) {
-            ServerPlayNetworking.send(self, new YSMPayload(encode(packet)));
+            ServerPlayNetworking.send(self, channelId, encode(packet));
         }
     }
 
     public static Packet<?> toClientboundPacket(Object packet) {
-        return ServerPlayNetworking.createS2CPacket(new YSMPayload(encode(packet)));
+        return ServerPlayNetworking.createS2CPacket(channelId, encode(packet));
     }
 
     public static Packet<?> toServerboundPacket(Object packet) {
         if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT) {
             throw new IllegalStateException("toServerboundPacket can only be invoked from the client environment");
         }
-        return YSMChannelClientImpl.toServerboundPacket(encode(packet));
+        return YSMChannelClientImpl.toServerboundPacket(channelId, encode(packet));
     }
 
     static FriendlyByteBuf encode(Object packet) {

@@ -333,7 +333,7 @@ public final class HudLayoutScreen extends FoxPanelScreen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (inside(mouseX, mouseY, drawnX(), drawnY(), boxW(), boxH())) {
             int anchorX = drawnX();
             int anchorY = drawnY();
@@ -342,7 +342,7 @@ public final class HudLayoutScreen extends FoxPanelScreen {
             applyScreenPosition(anchorX, anchorY);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     @Override

@@ -40,11 +40,11 @@ class SpmCoreDependencyContractTest {
         assertTrue(hostGradle.contains("tasks.named('check') { dependsOn verifyCore }"));
 
         String fabricGradle = Files.readString(repo.resolve("fabric/build.gradle"), StandardCharsets.UTF_8);
-        String neoforgeGradle = Files.readString(repo.resolve("neoforge/build.gradle"), StandardCharsets.UTF_8);
+        String forgeGradle = Files.readString(repo.resolve("forge/build.gradle"), StandardCharsets.UTF_8);
         assertTrue(fabricGradle.contains("gradle/spm-core-host.gradle"),
                 "fabric/build.gradle must apply gradle/spm-core-host.gradle");
-        assertTrue(neoforgeGradle.contains("gradle/spm-core-host.gradle"),
-                "neoforge/build.gradle must apply gradle/spm-core-host.gradle");
+        assertTrue(forgeGradle.contains("gradle/spm-core-host.gradle"),
+                "forge/build.gradle must apply gradle/spm-core-host.gradle");
     }
 
     @Test

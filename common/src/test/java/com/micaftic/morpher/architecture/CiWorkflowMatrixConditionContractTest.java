@@ -28,9 +28,9 @@ class CiWorkflowMatrixConditionContractTest {
                 "CI must not check out a per-matrix branch ref");
 
         assertTrue(source.contains("- loader: fabric"), "CI matrix must build Fabric");
-        assertTrue(source.contains("- loader: neoforge"), "CI matrix must build NeoForge");
+        assertTrue(source.contains("- loader: forge"), "CI matrix must build Forge");
         assertTrue(source.contains(":fabric:build"), "CI must build the Fabric module");
-        assertTrue(source.contains(":neoforge:build"), "CI must build the NeoForge module");
+        assertTrue(source.contains(":forge:build"), "CI must build the Forge module");
     }
 
     private static String readRepoFile(Path relativePath) throws IOException {
@@ -52,9 +52,9 @@ class CiWorkflowMatrixConditionContractTest {
      */
     private static java.nio.file.Path resolveModulePath(java.nio.file.Path base, java.nio.file.Path relative) {
         String logical = relative.toString().replace('\\', '/');
-        logical = logical.replaceFirst("^(common|fabric|neoforge)/", "");
-        logical = logical.replaceFirst("^src/neoforge/", "src/main/");
-        for (String root : new String[]{"common", "fabric", "neoforge"}) {
+        logical = logical.replaceFirst("^(common|fabric|forge|neoforge)/", "");
+        logical = logical.replaceFirst("^src/(forge|neoforge)/", "src/main/");
+        for (String root : new String[]{"common", "fabric", "forge"}) {
             java.nio.file.Path candidate = base.resolve(root).resolve(logical);
             if (java.nio.file.Files.isRegularFile(candidate)) return candidate;
         }

@@ -73,7 +73,7 @@ public class InnerClassify {
         if (itemStack.is(ItemTagsConstants.LANCES)) {
             return WeaponKind.LANCE;
         }
-        if (item == Items.MACE || itemStack.is(ItemTagsConstants.MACE)) {
+        if (itemStack.is(ItemTagsConstants.MACE)) {
             return WeaponKind.MACE;
         }
         return WeaponKind.NONE;

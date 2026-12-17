@@ -16,7 +16,7 @@ public final class ResourceApi {
                 : new ResourceId(value.substring(0, separator), value.substring(separator + 1));
     }
 
-    public static ResourceLocation nativeId(String namespace, String path) { return ResourceLocation.fromNamespaceAndPath(namespace, path); }
+    public static ResourceLocation nativeId(String namespace, String path) { return new ResourceLocation(namespace, path); }
     public static ResourceLocation nativeId(ResourceId id) { return nativeId(id.namespace(), id.path()); }
     public static ResourceLocation parseNative(String value) { return ResourceLocation.tryParse(value); }
 

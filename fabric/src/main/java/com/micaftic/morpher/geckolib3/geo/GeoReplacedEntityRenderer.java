@@ -241,7 +241,7 @@ public abstract class GeoReplacedEntityRenderer<TEntity extends LivingEntity, T 
         if (handNode < 0) return;
         poseStack.pushPose();
         try {
-            poseStack.mulPose(pose.worldMatrix(handNode));
+            poseStack.mulPoseMatrix(pose.worldMatrix(handNode));
             if (renderScale != 0.0f && renderScale != 1.0f) {
                 poseStack.scale(1.0f / renderScale, 1.0f / renderScale, 1.0f / renderScale);
             }
@@ -294,7 +294,7 @@ public abstract class GeoReplacedEntityRenderer<TEntity extends LivingEntity, T 
             // permanently latch the player in FALL_FLYING.
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - rotationYaw));
         } else {
-            super.setupRotations(tentity, poseStack, ageInTicks, rotationYaw, partialTicks, 1.0f);
+            super.setupRotations(tentity, poseStack, ageInTicks, rotationYaw, partialTicks);
         }
         // animationHandlesFallFlyingPitch 时整机飞行姿态（俯仰 + 航向）都由模型动画负责；
         // 渲染层再叠加这里的"速度/视角夹角"航向补偿会形成双旋转，飞起来角度诡异。

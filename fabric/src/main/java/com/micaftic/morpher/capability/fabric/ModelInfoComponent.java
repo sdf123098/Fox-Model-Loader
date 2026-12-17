@@ -2,8 +2,7 @@ package com.micaftic.morpher.capability.fabric;
 
 import com.micaftic.morpher.capability.ModelInfoCapability;
 import com.micaftic.morpher.util.NetworkOnlineDebugLog;
-import org.ladysnake.cca.api.v3.component.Component;
-import net.minecraft.core.HolderLookup;
+import dev.onyxstudios.cca.api.v3.component.Component;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 
@@ -16,7 +15,7 @@ public final class ModelInfoComponent implements Component {
     }
 
     @Override
-    public void readFromNbt(CompoundTag tag, HolderLookup.Provider provider) {
+    public void readFromNbt(CompoundTag tag) {
         if (tag.contains("ModelInfo", Tag.TAG_COMPOUND)) {
             readModelInfo(tag.getCompound("ModelInfo"), "nested");
         } else if (tag.contains("model_id", Tag.TAG_STRING) || tag.contains("select_texture", Tag.TAG_STRING)) {
@@ -29,7 +28,7 @@ public final class ModelInfoComponent implements Component {
     }
 
     @Override
-    public void writeToNbt(CompoundTag tag, HolderLookup.Provider provider) {
+    public void writeToNbt(CompoundTag tag) {
         CompoundTag data = capability.serializeNBT();
         tag.put("ModelInfo", data);
         NetworkOnlineDebugLog.info("ModelInfoComponent write: modelId={} texture={} keys={}",

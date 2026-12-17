@@ -5,8 +5,7 @@ import com.micaftic.morpher.geckolib3.core.molang.context.IContext;
 import com.micaftic.morpher.geckolib3.core.molang.funciton.entity.LivingEntityFunction;
 import com.micaftic.morpher.geckolib3.util.MolangUtils;
 import com.micaftic.morpher.molang.runtime.ExecutionContext;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,10 +26,10 @@ public class EquippedEnchantmentLevel extends LivingEntityFunction {
         }
         int enchantmentLevel = 0;
         for (int i = 1; i < arguments.size(); i++) {
-            ResourceLocation id = arguments.getResourceLocation(context, 1);
-            Enchantment raw = context.entity().entity().level().registryAccess().registryOrThrow(Registries.ENCHANTMENT).get(id);
-            if (id != null && raw != null) {
-                enchantmentLevel += EnchantmentHelper.getItemEnchantmentLevel(new Holder.Direct<>(raw), stack);
+            ResourceLocation id = arguments.getResourceLocation(context, i);
+            Enchantment raw = id != null ? BuiltInRegistries.ENCHANTMENT.get(id) : null;
+            if (raw != null) {
+                enchantmentLevel += EnchantmentHelper.getItemEnchantmentLevel(raw, stack);
             }
         }
         return enchantmentLevel;

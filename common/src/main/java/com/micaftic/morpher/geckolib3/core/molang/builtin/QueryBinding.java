@@ -196,7 +196,7 @@ public class QueryBinding extends ContextBinding {
     }
 
     private static boolean hasCape(AbstractClientPlayer abstractClientPlayer) {
-        return abstractClientPlayer.getSkin().capeTexture() != null && !abstractClientPlayer.isInvisible() && abstractClientPlayer.isModelPartShown(PlayerModelPart.CAPE);
+        return abstractClientPlayer.isCapeLoaded() && abstractClientPlayer.getCloakTextureLocation() != null && !abstractClientPlayer.isInvisible() && abstractClientPlayer.isModelPartShown(PlayerModelPart.CAPE);
     }
 
     private static int getEquipmentCount(LivingEntity entity) {
@@ -214,7 +214,7 @@ public class QueryBinding extends ContextBinding {
         if (useItem.isEmpty()) {
             return 0;
         }
-        return useItem.getUseDuration(entity);
+        return useItem.getUseDuration();
     }
 
     private static float getYawSpeed(IContext<Entity> context) {

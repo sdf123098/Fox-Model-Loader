@@ -1,0 +1,53 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "MIT"
+issueTrackerURL = "https://github.com/sdf123098/Fox-Model-Loader/issues"
+logoFile = "foxmodelloader.png"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${version}"
+displayName = "Fox Model Loader: Revival"
+displayURL = "https://github.com/sdf123098/Fox-Model-Loader"
+logoFile = "foxmodelloader.png"
+credits = ""
+authors = "Micaftic"
+description = '''
+Fox Model Loader: Revival - Custom player model system for Minecraft.
+'''
+
+[[dependencies.${mod_id}]]
+modId = "forge"
+mandatory = true
+versionRange = "${forge_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${mc_version}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "touhou_little_maid"
+mandatory = false
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "slashblade"
+mandatory = false
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "sparkle_morpher"
+mandatory = false
+type = "incompatible"
+versionRange = "[0,)"
+ordering = "NONE"
+side = "BOTH"

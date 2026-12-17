@@ -25,7 +25,6 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
@@ -53,7 +52,7 @@ import org.lwjgl.opengl.GL14;
 
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.SequencedMap;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import com.mojang.math.Axis;
 
@@ -188,8 +187,7 @@ public final class ModelPreviewRenderer {
                 poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - bodyRotation));
                 RenderUtils.prepMatrixForLocator(poseStack, list);
                 poseStack.mulPose(Axis.YN.rotationDegrees(180.0f - bodyRotation));
-                Vec3 passengerAttachment = vehicle.getPassengerRidingPosition(entity).subtract(vehicle.position());
-                double myRidingOffset = -passengerAttachment.y();
+                double myRidingOffset = -(vehicle.getPassengersRidingOffset() + entity.getMyRidingOffset());
                 if (((entity instanceof Player) && PlayerCapability.get(entity).isPresent()) || TouhouLittleMaidCompat.isMaidRideable(entity)) {
                     myRidingOffset -= 0.5d;
                 }
@@ -341,7 +339,7 @@ public final class ModelPreviewRenderer {
         }
 
         poseStack.translate(-1.0f, 1.0f, 1.0f);
-        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(Blocks.SHORT_GRASS.defaultBlockState(), poseStack, bufferSource, 15728880, OverlayTexture.NO_OVERLAY);
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(Blocks.GRASS.defaultBlockState(), poseStack, bufferSource, 15728880, OverlayTexture.NO_OVERLAY);
         poseStack.translate(0.0f, 0.0f, 1.0f);
         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(Blocks.RED_TULIP.defaultBlockState(), poseStack, bufferSource, 15728880, OverlayTexture.NO_OVERLAY);
     }
@@ -362,8 +360,8 @@ public final class ModelPreviewRenderer {
     private static void renderVehicleEntity(float yaw, Entity riderEntity, PoseStack poseStack, EntityRenderDispatcher entityRenderDispatcher, MultiBufferSource.BufferSource bufferSource, Entity vehicleEntity, float partialTick) {
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
-        Vec3 passengerAttachment = vehicleEntity.getPassengerRidingPosition(riderEntity).subtract(vehicleEntity.position());
-        entityRenderDispatcher.render(vehicleEntity, 0.0d, passengerAttachment.y(), 0.0d, 0.0f, partialTick, poseStack, bufferSource, 15728880);
+        double passengerOffsetY = vehicleEntity.getPassengersRidingOffset() + riderEntity.getMyRidingOffset();
+        entityRenderDispatcher.render(vehicleEntity, 0.0d, passengerOffsetY, 0.0d, 0.0f, partialTick, poseStack, bufferSource, 15728880);
         poseStack.popPose();
     }
 
@@ -619,18 +617,18 @@ public final class ModelPreviewRenderer {
                 if (profile) {
                     ExtraPlayerRenderProfiler.recordClear(System.nanoTime() - clearStart);
                 }
-                // 给每个 RenderType 分配独立 ByteBufferBuilder：ItemRenderer 对附魔物品会同时拿到
+                // 给每个 RenderType 分配独立 BufferBuilder：ItemRenderer 对附魔物品会同时拿到
                 // glint 和物品本体两个 consumer（VertexMultiConsumer$Double）。若共用一个 shared buffer，
                 // 第二次 getBuffer() 会先 endBatch() 掉前一个 builder，随后 Double 写入时触发
-                // BufferBuilder "Not building!"（Sodium 下经 modifyPutBulkData 路径复现；原版同样会崩）。
-                // immediateWithBuffers + 惰性 per-type 映射，等价于主 renderBuffers 的固定缓冲语义。
-                SequencedMap<RenderType, ByteBufferBuilder> fboTypeBuffers = new LinkedHashMap<>() {
+                // BufferBuilder "Not building!"。immediateWithBuffers + 惰性 per-type 映射，
+                // 等价于主 renderBuffers 的固定缓冲语义。
+                Map<RenderType, BufferBuilder> fboTypeBuffers = new LinkedHashMap<>() {
                     @Override
-                    public ByteBufferBuilder get(Object key) {
-                        return super.computeIfAbsent((RenderType) key, k -> new ByteBufferBuilder(256));
+                    public BufferBuilder get(Object key) {
+                        return super.computeIfAbsent((RenderType) key, k -> new BufferBuilder(256));
                     }
                 };
-                MultiBufferSource.BufferSource fboBuffer = MultiBufferSource.immediateWithBuffers(fboTypeBuffers, new ByteBufferBuilder(256));
+                MultiBufferSource.BufferSource fboBuffer = MultiBufferSource.immediateWithBuffers(fboTypeBuffers, new BufferBuilder(256));
                 long modelStart = profile ? System.nanoTime() : 0L;
                 renderOverlayModel(localPlayer, EXTRA_PLAYER_FBO_PADDING, EXTRA_PLAYER_FBO_PADDING,
                         scale, yawOffset, zDepth, partialTick, fboBuffer);
@@ -678,17 +676,18 @@ public final class ModelPreviewRenderer {
         RenderSystem.setShaderTexture(0, extraPlayerFbo.getColorTextureId());
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        BufferBuilder buffer = tesselator.getBuilder();
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         float x0 = (float) x - EXTRA_PLAYER_FBO_PADDING;
         float y0 = (float) y - EXTRA_PLAYER_FBO_PADDING;
         float x1 = x0 + logicalFboWidth;
         float y1 = y0 + logicalFboHeight;
         float z = (float) zDepth;
-        buffer.addVertex(x0, y1, z).setUv(0.0f, 0.0f);
-        buffer.addVertex(x1, y1, z).setUv(1.0f, 0.0f);
-        buffer.addVertex(x1, y0, z).setUv(1.0f, 1.0f);
-        buffer.addVertex(x0, y0, z).setUv(0.0f, 1.0f);
-        BufferUploader.drawWithShader(buffer.buildOrThrow());
+        buffer.vertex(x0, y1, z).uv(0.0f, 0.0f).endVertex();
+        buffer.vertex(x1, y1, z).uv(1.0f, 0.0f).endVertex();
+        buffer.vertex(x1, y0, z).uv(1.0f, 1.0f).endVertex();
+        buffer.vertex(x0, y0, z).uv(0.0f, 1.0f).endVertex();
+        BufferUploader.drawWithShader(buffer.end());
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
         RenderSystem.disableBlend();
