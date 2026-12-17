@@ -26,4 +26,14 @@ public class GuiRendererMixin {
         extended.add(YsmPreviewPipRenderer.INSTANCE);
         return extended;
     }
+
+    @org.spongepowered.asm.mixin.injection.Inject(method = "preparePictureInPicture", at = @At("HEAD"))
+    private void ysm$beginPreviewFrame(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        YsmPreviewPipRenderer.INSTANCE.beginFrame();
+    }
+
+    @org.spongepowered.asm.mixin.injection.Inject(method = "preparePictureInPicture", at = @At("RETURN"))
+    private void ysm$endPreviewFrame(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        YsmPreviewPipRenderer.INSTANCE.endFrame();
+    }
 }

@@ -22,9 +22,16 @@ public final class YsmPreviewRenderState implements PictureInPictureRenderState 
     private final ScreenRectangle scissorArea;
     private final ScreenRectangle bounds;
     private final PreviewRenderBridge.QueuedPreview request;
+    private final YsmPreviewCacheKey cacheKey;
 
     public YsmPreviewRenderState(int x0, int y0, int x1, int y1, float scale,
                                  ScreenRectangle scissorArea, PreviewRenderBridge.QueuedPreview request) {
+        this(x0, y0, x1, y1, scale, scissorArea, request, null);
+    }
+
+    public YsmPreviewRenderState(int x0, int y0, int x1, int y1, float scale,
+                                 ScreenRectangle scissorArea, PreviewRenderBridge.QueuedPreview request,
+                                 YsmPreviewCacheKey cacheKey) {
         this.x0 = x0;
         this.y0 = y0;
         this.x1 = x1;
@@ -33,10 +40,15 @@ public final class YsmPreviewRenderState implements PictureInPictureRenderState 
         this.scissorArea = scissorArea;
         this.bounds = PictureInPictureRenderState.getBounds(x0, y0, x1, y1, scissorArea);
         this.request = request;
+        this.cacheKey = cacheKey;
     }
 
     public PreviewRenderBridge.QueuedPreview request() {
         return this.request;
+    }
+
+    public YsmPreviewCacheKey cacheKey() {
+        return this.cacheKey;
     }
 
     @Override

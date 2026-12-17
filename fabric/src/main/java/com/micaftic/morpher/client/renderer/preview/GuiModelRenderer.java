@@ -91,6 +91,10 @@ public final class GuiModelRenderer {
     }
 
     public static void enqueueLivingPreview(GuiGraphicsExtractor guiGraphics, int left, int top, int right, int bottom, float originX, float originY, float scale, float partialTick, LivingAnimatable<?> animatable, GeoReplacedEntityRenderer renderer, boolean disablePreviewRotation, boolean hideEquipment, float previewYaw, float previewPitch, boolean extraPlayer, DollOptions options) {
+        enqueueLivingPreview(guiGraphics, left, top, right, bottom, originX, originY, scale, partialTick, animatable, renderer, disablePreviewRotation, hideEquipment, previewYaw, previewPitch, extraPlayer, options, null);
+    }
+
+    public static void enqueueLivingPreview(GuiGraphicsExtractor guiGraphics, int left, int top, int right, int bottom, float originX, float originY, float scale, float partialTick, LivingAnimatable<?> animatable, GeoReplacedEntityRenderer renderer, boolean disablePreviewRotation, boolean hideEquipment, float previewYaw, float previewPitch, boolean extraPlayer, DollOptions options, com.micaftic.morpher.client.renderer.preview.pip.YsmPreviewCacheKey cacheKey) {
         // 26.4: submit our own picture-in-picture state instead of piggybacking on vanilla's
         // GuiEntityRenderer (see YsmPreviewPipRenderer).
         YsmPreviewRenderState state = new YsmPreviewRenderState(left, top, right, bottom, scale,
@@ -106,7 +110,7 @@ public final class GuiModelRenderer {
                 previewPitch,
                 extraPlayer,
                 options == null ? DollOptions.GUI_PREVIEW : options
-        ));
+        ), cacheKey);
         ((com.micaftic.morpher.mixin.client.GuiGraphicsExtractorAccessor) (Object) guiGraphics)
                 .ysm$guiRenderState().addPicturesInPictureState(state);
     }

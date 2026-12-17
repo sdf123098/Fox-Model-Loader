@@ -13,13 +13,22 @@ import com.micaftic.morpher.client.model.ModelAssembly;
 import com.micaftic.morpher.client.model.ModelAssemblyFactory;
 import com.micaftic.morpher.legacy.compat.LegacyCompatState;
 import com.micaftic.morpher.legacy.compat.LegacyCompatClient;
+import com.micaftic.morpher.core.model.CompiledModelCacheKey;
 import com.micaftic.morpher.core.model.ModelRef;
 import com.micaftic.morpher.core.model.ModelSourceType;
 import com.micaftic.morpher.core.model.ModelRetention;
+import com.micaftic.morpher.core.model.lifecycle.KeyedRequestLeaseRegistry;
+import com.micaftic.morpher.core.model.lifecycle.ModelLoadPriority;
+import com.micaftic.morpher.core.model.lifecycle.ModelReloadBackoff;
+import com.micaftic.morpher.core.model.lifecycle.ModelScanRevision;
+import com.micaftic.morpher.core.model.lifecycle.PrioritizedModelTask;
 import com.micaftic.morpher.core.model.selection.EntityModelResolver;
 import com.micaftic.morpher.core.model.selection.ModelRevisionGuard;
 import com.micaftic.morpher.core.model.selection.ModelSelectionState;
 import com.micaftic.morpher.core.storage.LocalModelImportStore;
+import com.micaftic.morpher.core.storage.ModelCacheKeyStore;
+import com.micaftic.morpher.core.storage.ModelStoragePaths;
+import com.micaftic.morpher.model.cache.LocalModelDataCache;
 import com.micaftic.morpher.client.model.ModelResourceBundle;
 import com.micaftic.morpher.client.model.PlayerModelBundle;
 import com.micaftic.morpher.client.model.ProjectileModelBundle;
@@ -35,6 +44,8 @@ import com.micaftic.morpher.network.NetworkHandler;
 import com.micaftic.morpher.network.message.C2SModelSyncPayload;
 import com.micaftic.morpher.network.message.C2SRequestSwitchModelPacket;
 import com.micaftic.morpher.resource.YSMBinaryDeserializer;
+import com.micaftic.morpher.resource.YSMBinarySerializer;
+import com.micaftic.morpher.resource.bbmodel.BBToRawConverter;
 import com.micaftic.morpher.resource.bundle.ClientModelBundleAssembler;
 import com.micaftic.morpher.resource.YSMFolderDeserializer;
 import com.micaftic.morpher.resource.gltf.GltfLoader;
@@ -119,7 +130,7 @@ public class ClientModelManager {
     private static final Semaphore MODEL_PARSE_MEMORY = new Semaphore(MODEL_PARSE_MEMORY_BUDGET_MIB, true);
     static final AtomicInteger MODEL_TASK_GENERATION = new AtomicInteger(0);
     private static final ThreadPoolExecutor modelTaskDispatcher = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
-            new LinkedBlockingQueue<>(256), r -> {
+            new PriorityBlockingQueue<>(64, PrioritizedModelTask.EXECUTOR_COMPARATOR), r -> {
         Thread t = new Thread(r, "SM-Model-Dispatch");
         t.setDaemon(true);
         return t;
@@ -133,8 +144,12 @@ public class ClientModelManager {
     );
 
     static void submitModelTask(Runnable task) {
+        submitModelTask(ModelLoadPriority.BACKGROUND_PRELOAD, task, () -> { });
+    }
+
+    static void submitModelTask(ModelLoadPriority priority, Runnable task, Runnable onDiscard) {
         int generation = MODEL_TASK_GENERATION.get();
-        modelTaskDispatcher.execute(() -> {
+        modelTaskDispatcher.execute(new PrioritizedModelTask(priority, () -> {
             boolean acquired = false;
             try {
                 MODEL_PARSE_SLOTS.acquire();
@@ -142,12 +157,15 @@ public class ClientModelManager {
                 if (generation != MODEL_TASK_GENERATION.get()) {
                     MODEL_PARSE_SLOTS.release();
                     acquired = false;
+                    onDiscard.run();
                     return;
                 }
                 modelPhraseExecutor.execute(() -> {
                     try {
                         if (generation == MODEL_TASK_GENERATION.get()) {
                             task.run();
+                        } else {
+                            onDiscard.run();
                         }
                     } finally {
                         MODEL_PARSE_SLOTS.release();
@@ -156,14 +174,16 @@ public class ClientModelManager {
                 acquired = false;
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                onDiscard.run();
             } catch (RejectedExecutionException e) {
                 YesSteveModel.LOGGER.warn("[SM] Model parser rejected a queued task", e);
+                onDiscard.run();
             } finally {
                 if (acquired) {
                     MODEL_PARSE_SLOTS.release();
                 }
             }
-        });
+        }));
     }
 
     private static final long MAX_LOCAL_MODEL_FILE_BYTES = LocalModelCatalog.DEFAULT_MAX_FILE_BYTES;
@@ -182,6 +202,15 @@ public class ClientModelManager {
     private static final Set<String> gpuCacheTrimmedModels = ConcurrentHashMap.newKeySet();
     static final Map<String, File> cachedModelFiles = new ConcurrentHashMap<>();
     private static final Set<String> cpuReloadInFlight = ConcurrentHashMap.newKeySet();
+    private static final KeyedRequestLeaseRegistry<String> cpuReloadLeases = new KeyedRequestLeaseRegistry<>();
+    private static final ConcurrentHashMap<String, ModelLoadPriority> queuedPriorities = new ConcurrentHashMap<>();
+    private static final Set<String> activeParseModels = ConcurrentHashMap.newKeySet();
+    private static final ModelScanRevision LOCAL_MODEL_SCAN_REVISION = new ModelScanRevision();
+    private static final ModelReloadBackoff<String> MODEL_RELOAD_BACKOFF = new ModelReloadBackoff<>();
+    private static final int LOCAL_PRELOAD_WARM_RESIDENT_CAP = 12;
+    private static volatile byte[] localDiskCacheKey;
+    private static final ConcurrentHashMap<Path, CachedSourceHash> SOURCE_HASH_CACHE = new ConcurrentHashMap<>();
+    private record CachedSourceHash(long size, long mtimeMillis, boolean auth, String salt, String cacheKey) { }
     private static final ConcurrentHashMap<String, LocalModelCatalog.Entry> lazyModelSources = new ConcurrentHashMap<>();
     private static final Set<ModelAssembly> deferredAssemblyReleases = ConcurrentHashMap.newKeySet();
     private static volatile Boolean lastLazyModelLoading;
@@ -321,6 +350,30 @@ public class ClientModelManager {
     }
 
 
+    @Nullable
+    private static RawYsmModel deserializeFormat32WithFooter(byte[] data) throws Exception {
+        try (YSMBinaryDeserializer deserializer = new YSMBinaryDeserializer(data, 32)) {
+            RawYsmModel rawModel = deserializer.deserializeKeepOpen();
+            YSMByteBuf reader = deserializer.getReader();
+
+            // Read version number
+            rawModel.footer.version = reader.readVarInt(); // 65535 or 32
+
+            rawModel.footer.unkInt1 = reader.readVarInt(); // Analyze
+            if (rawModel.footer.unkInt1 != 0) {
+                rawModel.footer.rand = reader.readString();
+            }
+
+            rawModel.footer.time = reader.readVarLong();
+
+            if (rawModel.footer.unkInt1 != 0) {
+                rawModel.footer.extra = reader.readString();
+                rawModel.footer.unkInt2 = reader.readVarInt();
+            }
+            return rawModel;
+        }
+    }
+
     static void parseAndLoadModel(byte[] decompressed, String modelId, boolean isAuth) {
         modelId = LocalModelCatalog.canonicalKey(modelId);
         int memoryPermits = Math.max(1, Math.min(MODEL_PARSE_MEMORY_BUDGET_MIB,
@@ -332,35 +385,14 @@ public class ClientModelManager {
             return;
         }
         try {
-//            if (true) return;
-            // IR
-
             ModelMemoryProfiler.logBytes("binary-parse-start", modelId, decompressed);
-            try (YSMBinaryDeserializer deserializer = new YSMBinaryDeserializer(decompressed, 32)) {
-                RawYsmModel rawModel = deserializer.deserializeKeepOpen();
-                YSMByteBuf reader = deserializer.getReader();
+            RawYsmModel rawModel = deserializeFormat32WithFooter(decompressed);
 
-                // Read version number
-                rawModel.footer.version = reader.readVarInt(); // 65535 or 32
-
-                rawModel.footer.unkInt1 = reader.readVarInt(); // Analyze
-                if (rawModel.footer.unkInt1 != 0) {
-                    rawModel.footer.rand = reader.readString();
-                }
-
-                rawModel.footer.time = reader.readVarLong();
-
-                if (rawModel.footer.unkInt1 != 0) {
-                    rawModel.footer.extra = reader.readString();
-                    rawModel.footer.unkInt2 = reader.readVarInt();
-                }
-
-                // Assemble to client model
-                ModelMemoryProfiler.log("client-map-start", modelId);
-                ClientModelInfo parsedBundle = ClientModelBundleAssembler.buildParsedBundle(rawModel, modelId);
-                ModelMemoryProfiler.log("client-map-finished", modelId);
-                onModelDataReceived(parsedBundle, modelId, false, isAuth);
-            }
+            // Assemble to client model
+            ModelMemoryProfiler.log("client-map-start", modelId);
+            ClientModelInfo parsedBundle = ClientModelBundleAssembler.buildParsedBundle(rawModel, modelId);
+            ModelMemoryProfiler.log("client-map-finished", modelId);
+            onModelDataReceived(parsedBundle, modelId, false, isAuth);
         } catch (Exception e) {
             YesSteveModel.LOGGER.error("[SM] Failed to parse and load model: " + modelId, e);
         } finally {
@@ -397,6 +429,12 @@ public class ClientModelManager {
         serverModels.clear();
         cachedModelFiles.clear();
         cpuReloadInFlight.clear();
+        cpuReloadLeases.clearAll();
+        queuedPriorities.clear();
+        activeParseModels.clear();
+        MODEL_RELOAD_BACKOFF.clearAll();
+        LOCAL_MODEL_SCAN_REVISION.invalidate();
+        SOURCE_HASH_CACHE.clear();
         lazyModelSources.entrySet().removeIf(entry -> entry.getValue().remote);
 
         // 断线/换服：释放过期服务端模型装配（含纹理源 byte[] 与 GPU/native 资源），
@@ -466,7 +504,7 @@ public class ClientModelManager {
         String modelKey = LocalModelCatalog.canonicalKey(str);
         ModelAssembly assembly = modelAssemblyMap.get(modelKey);
         if (assembly instanceof LazyModelAssembly) {
-            scheduleCachedModelReload(modelKey);
+            scheduleCachedModelReload(modelKey, priorityForDirectRequest(modelKey));
             return Optional.empty();
         }
         if (assembly != null) {
@@ -474,10 +512,69 @@ public class ClientModelManager {
         }
         if ((assembly == null && lazyModelSources.containsKey(modelKey))
                 || (assembly != null && !assembly.isRuntimeResident())) {
-            scheduleCachedModelReload(modelKey);
+            scheduleCachedModelReload(modelKey, priorityForDirectRequest(modelKey));
             return Optional.empty();
-       }
-       return Optional.ofNullable(assembly);
+        }
+        return Optional.ofNullable(assembly);
+    }
+
+    /** Pure read-only lookup for passive UI rendering/metadata (never starts a background reload). */
+    @Nullable
+    public static ModelAssembly residentAssemblyOrNull(String id) {
+        String modelKey = LocalModelCatalog.canonicalKey(id);
+        if (modelKey == null) {
+            return null;
+        }
+        ModelAssembly assembly = modelAssemblyMap.get(modelKey);
+        if (assembly == null || assembly instanceof LazyModelAssembly || !assembly.isRuntimeResident()) {
+            return null;
+        }
+        return assembly;
+    }
+
+    private static ModelLoadPriority priorityForDirectRequest(@Nullable String modelKey) {
+        if (modelKey == null) {
+            return ModelLoadPriority.VISIBLE_PAGE_WARMUP;
+        }
+        if (sameRuntimeModelId(modelKey, MODEL_SELECTION.selectedModelId())
+                || sameRuntimeModelId(modelKey, MODEL_SELECTION.localOnlyModelId())) {
+            return ModelLoadPriority.CRITICAL_SELECTED;
+        }
+        return ModelLoadPriority.INTERACTIVE_HOVER;
+    }
+
+    public static void prioritizeModelLoad(String modelId) {
+        scheduleCachedModelReload(modelId, ModelLoadPriority.CRITICAL_SELECTED);
+    }
+
+    public static void requestHoverModelLoad(String modelId) {
+        scheduleCachedModelReload(modelId, ModelLoadPriority.INTERACTIVE_HOVER);
+    }
+
+    public static void requestWarmupModelLoad(String modelId) {
+        scheduleCachedModelReload(modelId, ModelLoadPriority.VISIBLE_PAGE_WARMUP);
+    }
+
+    public static boolean isModelLoadInFlight(String modelId) {
+        String modelKey = LocalModelCatalog.canonicalKey(modelId);
+        return modelKey != null && (cpuReloadLeases.isInFlight(modelKey) || cpuReloadInFlight.contains(modelKey));
+    }
+
+    public static boolean isAnyLocalModelLoadInFlight() {
+        return cpuReloadLeases.isAnyInFlight() || !cpuReloadInFlight.isEmpty();
+    }
+
+    public static boolean canAttemptWarmup(String modelId) {
+        String modelKey = LocalModelCatalog.canonicalKey(modelId);
+        if (modelKey == null || "default".equals(modelKey)) {
+            return false;
+        }
+        if (residentAssemblyOrNull(modelKey) != null || isModelLoadInFlight(modelKey)) {
+            return false;
+        }
+        LocalModelCatalog.Entry source = lazyModelSources.get(modelKey);
+        return source != null && !source.remote
+                && MODEL_RELOAD_BACKOFF.allows(modelKey, source, System.nanoTime() / 1_000_000L);
     }
 
     public static boolean isModelLoadPending(String modelId) {
@@ -485,7 +582,7 @@ public class ClientModelManager {
         if (modelKey == null) {
             return false;
         }
-        if (cpuReloadInFlight.contains(modelKey)) {
+        if (isModelLoadInFlight(modelKey)) {
             return true;
         }
         ModelAssembly assembly = modelAssemblyMap.get(modelKey);
@@ -494,38 +591,95 @@ public class ClientModelManager {
     }
 
     private static void scheduleCachedModelReload(String modelId) {
+        scheduleCachedModelReload(modelId, ModelLoadPriority.INTERACTIVE_HOVER);
+    }
+
+    private static void scheduleCachedModelReload(String modelId, ModelLoadPriority priority) {
         String modelKey = LocalModelCatalog.canonicalKey(modelId);
-        if (modelKey == null || !cpuReloadInFlight.add(modelKey)) return;
-        LocalModelCatalog.Entry source = lazyModelSources.get(modelKey);
-        if (source == null) {
-            cpuReloadInFlight.remove(modelKey);
+        if (modelKey == null || modelKey.isBlank()) {
             return;
         }
-        submitModelTask(() -> {
+        ModelAssembly resident = residentAssemblyOrNull(modelKey);
+        if (resident != null) {
+            return;
+        }
+        LocalModelCatalog.Entry source = lazyModelSources.get(modelKey);
+        if (source == null) {
+            return;
+        }
+        if (priority == ModelLoadPriority.CRITICAL_SELECTED) {
+            MODEL_RELOAD_BACKOFF.clear(modelKey);
+        } else if (!MODEL_RELOAD_BACKOFF.allows(modelKey, source, System.nanoTime() / 1_000_000L)) {
+            return;
+        }
+        KeyedRequestLeaseRegistry.Lease<String> lease = cpuReloadLeases.begin(modelKey);
+        if (lease == null) {
+            ModelLoadPriority currentPriority = queuedPriorities.get(modelKey);
+            if (currentPriority != null && priority.rank() < currentPriority.rank()
+                    && !activeParseModels.contains(modelKey)) {
+                lease = cpuReloadLeases.forceBegin(modelKey);
+            } else {
+                return;
+            }
+        }
+        cpuReloadInFlight.add(modelKey);
+        queuedPriorities.put(modelKey, priority);
+        final KeyedRequestLeaseRegistry.Lease<String> requestLease = lease;
+        submitModelTask(priority, () -> {
+            if (!cpuReloadLeases.isCurrent(requestLease) || lazyModelSources.get(modelKey) != source) {
+                finishCachedModelReload(requestLease, source, priority);
+                return;
+            }
+            activeParseModels.add(modelKey);
             try {
-                if (lazyModelSources.get(modelKey) != source) return;
+                if (!cpuReloadLeases.isCurrent(requestLease) || lazyModelSources.get(modelKey) != source) {
+                    return;
+                }
                 if (source.remote) {
                     if (source.cacheKey == null) return;
                     byte[] fileBytes = Files.readAllBytes(source.path);
                     byte[] decompressed = YsmCrypt.readInPlace(fileBytes, source.cacheKey);
-                    if (lazyModelSources.get(modelKey) != source) return;
+                    if (!cpuReloadLeases.isCurrent(requestLease) || lazyModelSources.get(modelKey) != source) return;
                     parseAndLoadModel(decompressed, modelKey, source.auth);
                 } else {
-                    loadLocalModelSource(modelKey, source);
+                    loadLocalModelSource(modelKey, source, -1L, requestLease);
                 }
             } catch (Exception e) {
                 YesSteveModel.LOGGER.error("[SM] Failed to reload resident model: {}", modelKey, e);
             } finally {
-                // Keep the request in flight until the render thread publishes the assembly.
-                Minecraft.getInstance().execute(() -> {
-                    try {
-                        flushPendingModels();
-                    } finally {
-                        cpuReloadInFlight.remove(modelKey);
-                    }
-                });
+                activeParseModels.remove(modelKey);
+                // Keep the request in flight until the render thread publishes or discards the assembly.
+                finishCachedModelReload(requestLease, source, priority);
             }
-        });
+        }, () -> finishCachedModelReload(requestLease, source, priority));
+    }
+
+    private static void finishCachedModelReload(KeyedRequestLeaseRegistry.Lease<String> requestLease,
+                                                LocalModelCatalog.Entry source,
+                                                ModelLoadPriority priority) {
+        Runnable settle = () -> {
+            try {
+                flushPendingModels();
+            } finally {
+                if (cpuReloadLeases.isCurrent(requestLease) && lazyModelSources.get(requestLease.key()) == source) {
+                    ModelAssembly assembly = modelAssemblyMap.get(requestLease.key());
+                    if (assembly != null && !(assembly instanceof LazyModelAssembly) && assembly.isRuntimeResident()) {
+                        MODEL_RELOAD_BACKOFF.clear(requestLease.key());
+                    } else {
+                        MODEL_RELOAD_BACKOFF.failed(requestLease.key(), source, System.nanoTime() / 1_000_000L);
+                    }
+                }
+                queuedPriorities.remove(requestLease.key(), priority);
+                if (cpuReloadLeases.complete(requestLease)) {
+                    cpuReloadInFlight.remove(requestLease.key());
+                }
+            }
+        };
+        if (RenderSystem.isOnRenderThread()) {
+            settle.run();
+        } else {
+            Minecraft.getInstance().execute(settle);
+        }
     }
 
     public static Set<String> getAvailableModelIds() {
@@ -797,6 +951,9 @@ public class ClientModelManager {
                 localOnlyModelIds.remove(modelKey);
                 localModelSourcePaths.remove(modelKey);
                 lazyModelSources.computeIfPresent(modelKey, (key, source) -> source.remote ? source : null);
+                cpuReloadLeases.invalidate(modelKey);
+                queuedPriorities.remove(modelKey);
+                MODEL_RELOAD_BACKOFF.clear(modelKey);
                 cpuReloadInFlight.remove(modelKey);
                 if (sameRuntimeModelId(modelId, MODEL_SELECTION.localOnlyModelId())) {
                     MODEL_SELECTION.clearLocalOnly();
@@ -824,7 +981,7 @@ public class ClientModelManager {
     public static void importLocalModel(String modelId, String fileName, byte[] data, @Nullable Consumer<Component> callback) {
         String modelKey = LocalModelCatalog.canonicalKey(modelId);
         byte[] importData = data;
-        submitModelTask(() -> {
+        submitModelTask(ModelLoadPriority.CRITICAL_SELECTED, () -> {
             Component error = null;
             try {
                 ModelMemoryProfiler.logBytes("local-import-read", modelKey, importData);
@@ -846,8 +1003,8 @@ public class ClientModelManager {
                     throw new IllegalStateException("Failed to build local model");
                 }
                 Path persisted = LOCAL_IMPORT_STORE.persist(modelKey, fileName, importData);
-                localModelSourcePaths.put(modelKey, persisted.toAbsolutePath().normalize());
                 if (persisted != null) {
+                    localModelSourcePaths.put(modelKey, persisted.toAbsolutePath().normalize());
                     LocalModelCatalog.Entry previousSource = lazyModelSources.get(modelKey);
                     ServerModelInfo prevInfo = previousSource == null ? null : previousSource.modelInfo;
                     String prevName = previousSource == null ? null : previousSource.displayName;
@@ -857,8 +1014,11 @@ public class ClientModelManager {
                     if (prevName == null) {
                         prevName = LocalModelCatalog.sniffName(persisted);
                     }
-                    lazyModelSources.put(modelKey, new LocalModelCatalog.Entry(persisted, null, false, false,
-                            LocalModelCatalog.fingerprint(persisted), prevInfo, prevName));
+                    LocalModelCatalog.Entry importedEntry = new LocalModelCatalog.Entry(
+                            persisted, null, false, false,
+                            LocalModelCatalog.fingerprint(persisted), prevInfo, prevName);
+                    lazyModelSources.put(modelKey, importedEntry);
+                    writeLocalDiskCache(importedEntry, rawModel);
                 }
                 ((Executor) Minecraft.getInstance()).execute(ClientModelManager::flushPendingModels);
                 YesSteveModel.LOGGER.info("[SM] Imported local model: {}", modelKey);
@@ -870,59 +1030,195 @@ public class ClientModelManager {
                 Component result = error;
                 ((Executor) Minecraft.getInstance()).execute(() -> callback.accept(result));
             }
+        }, () -> {
+            if (callback != null) {
+                ((Executor) Minecraft.getInstance()).execute(() -> callback.accept(null));
+            }
         });
     }
 
     public static void reloadLocalModels(@Nullable Consumer<Component> callback) {
-        reloadLocalModels(callback, true);
+        reloadLocalModels(callback, true, true);
+    }
+
+    public static void reloadLocalModelsForUpload(@Nullable Consumer<Component> callback) {
+        reloadLocalModels(callback, true, false);
     }
 
     public static void reloadLocalModels(@Nullable Consumer<Component> callback, boolean restoreSelection) {
-        submitModelTask(() -> {
+        reloadLocalModels(callback, restoreSelection, true);
+    }
+
+    private static void reloadLocalModels(@Nullable Consumer<Component> callback,
+                                          boolean restoreSelection,
+                                          boolean loadAllModels) {
+        MODEL_RELOAD_BACKOFF.clearAll();
+        long scanRevision = LOCAL_MODEL_SCAN_REVISION.begin();
+        submitModelTask(ModelLoadPriority.CRITICAL_SELECTED, () -> {
             Component error = null;
             try {
-                localModelSourcePaths.clear();
                 LinkedHashMap<String, LocalModelCatalog.Entry> catalog = new LinkedHashMap<>();
-                scanLocalModelSources(ServerModelManager.BUILT, false, catalog);
-                scanLocalModelSources(ServerModelManager.CUSTOM, false, catalog);
-                scanLocalModelSources(ServerModelManager.AUTH, true, catalog);
-                LocalModelCatalog.Diff diff = applyLocalModelCatalog(catalog);
-                Set<String> staleIds = new HashSet<>(diff.staleIds());
-                List<String> failedModelIds = new ArrayList<>();
-                if (!isLazyModelLoading()) {
-                    for (Map.Entry<String, LocalModelCatalog.Entry> entry : catalog.entrySet()) {
-                        ModelAssembly current = modelAssemblyMap.get(entry.getKey());
-                        if (staleIds.contains(entry.getKey()) || current == null || !current.isRuntimeResident()) {
-                            try {
-                                loadLocalModelSource(entry.getKey(), entry.getValue());
-                            } catch (Exception e) {
-                                failedModelIds.add(entry.getKey());
-                                YesSteveModel.LOGGER.warn("[SM] Failed to reload local model {}, keeping previous assembly", entry.getKey(), e);
-                            }
+                LinkedHashMap<String, Path> customSources = new LinkedHashMap<>();
+                scanLocalModelSources(ServerModelManager.BUILT, false, catalog, customSources);
+                scanLocalModelSources(ServerModelManager.CUSTOM, false, catalog, customSources);
+                scanLocalModelSources(ServerModelManager.AUTH, true, catalog, customSources);
+                if (!LOCAL_MODEL_SCAN_REVISION.isCurrent(scanRevision)) {
+                    if (callback != null) {
+                        ((Executor) Minecraft.getInstance()).execute(() -> callback.accept(null));
+                    }
+                    return;
+                }
+                LocalModelCatalog.Diff previewDiff = LocalModelCatalog.diff(lazyModelSources, catalog);
+                Set<String> staleIds = new HashSet<>(previewDiff.staleIds());
+                Component result = error;
+                ((Executor) Minecraft.getInstance()).execute(() -> {
+                    boolean finalized = LOCAL_MODEL_SCAN_REVISION.runIfCurrent(scanRevision, () -> {
+                        localModelSourcePaths.clear();
+                        localModelSourcePaths.putAll(customSources);
+                        LocalModelCatalog.Diff diff = applyLocalModelCatalog(catalog);
+                        for (String staleId : diff.staleIds()) {
+                            cpuReloadLeases.invalidate(staleId);
+                            queuedPriorities.remove(staleId);
+                            cpuReloadInFlight.remove(staleId);
+                        }
+                        flushPendingModels();
+                        finalizeLocalModelCatalog(diff);
+                        ClientRenderCompatibilityRegistry.flush();
+                        forEachGuiWidget(guiWidget -> guiWidget.onModelsUpdated(modelAssemblyMap));
+                        if (restoreSelection) {
+                            restorePersistedModelSelection();
+                        }
+                        enqueueStagedLocalPreloads(catalog, staleIds, scanRevision, loadAllModels);
+                        if (callback != null) {
+                            callback.accept(result);
+                        }
+                    });
+                    if (!finalized) {
+                        flushPendingModels();
+                        if (callback != null) {
+                            callback.accept(null);
                         }
                     }
-                }
-                if (!failedModelIds.isEmpty()) {
-                    error = Component.translatable("gui.foxmodelloader.import.error.local_reload_failed", String.join(", ", failedModelIds));
-                }
-                ((Executor) Minecraft.getInstance()).execute(() -> {
-                    flushPendingModels();
-                    finalizeLocalModelCatalog(diff);
-                    ClientRenderCompatibilityRegistry.flush();
-                    forEachGuiWidget(guiWidget -> guiWidget.onModelsUpdated(modelAssemblyMap));
                 });
-                if (restoreSelection) {
-                    restorePersistedModelSelection();
-                }
             } catch (Exception e) {
                 YesSteveModel.LOGGER.error("[SM] Failed to reload local model folders", e);
-                error = Component.translatable("gui.foxmodelloader.import.error.local_reload_failed", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-            }
-            if (callback != null) {
+                error = Component.translatable("gui.foxmodelloader.import.error.local_reload_failed",
+                        e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
                 Component result = error;
-                ((Executor) Minecraft.getInstance()).execute(() -> callback.accept(result));
+                ((Executor) Minecraft.getInstance()).execute(() -> {
+                    if (callback != null) {
+                        callback.accept(result);
+                    }
+                });
+            }
+        }, () -> {
+            if (callback != null) {
+                ((Executor) Minecraft.getInstance()).execute(() -> callback.accept(null));
             }
         });
+    }
+
+    private static Set<String> collectPriorityPreloadKeys() {
+        LinkedHashSet<String> keys = new LinkedHashSet<>();
+        addPriorityKey(keys, MODEL_SELECTION.selectedModelId());
+        addPriorityKey(keys, MODEL_SELECTION.localOnlyModelId());
+        try {
+            Pair<String, String> persisted = LocalModelSelectionStore.load();
+            if (persisted != null) {
+                addPriorityKey(keys, persisted.getLeft());
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null) {
+                PlayerCapability.get(player).ifPresent(cap -> addPriorityKey(keys, cap.getModelId()));
+            }
+        } catch (Throwable ignored) {
+        }
+        return keys;
+    }
+
+    private static void addPriorityKey(Set<String> keys, @Nullable String candidate) {
+        String key = LocalModelCatalog.canonicalKey(candidate);
+        if (key != null && !key.isBlank() && !"default".equals(key)) {
+            keys.add(key);
+        }
+    }
+
+    private static void enqueueStagedLocalPreloads(Map<String, LocalModelCatalog.Entry> catalog,
+                                                   Set<String> staleIds,
+                                                   long scanRevision,
+                                                   boolean loadAllModels) {
+        if (!loadAllModels || catalog.isEmpty() || !LOCAL_MODEL_SCAN_REVISION.isCurrent(scanRevision)) {
+            return;
+        }
+        Set<String> priorityKeys = collectPriorityPreloadKeys();
+        // Stage 1: Selected / persisted / equipped player model always loads first at highest priority.
+        for (String targetKey : priorityKeys) {
+            LocalModelCatalog.Entry entry = catalog.get(targetKey);
+            if (entry == null || entry.remote) {
+                continue;
+            }
+            ModelAssembly current = modelAssemblyMap.get(targetKey);
+            if (staleIds.contains(targetKey) || current == null || !current.isRuntimeResident()) {
+                scheduleCachedModelReload(targetKey, ModelLoadPriority.CRITICAL_SELECTED);
+            }
+        }
+        // Stage 2: Background preload of remaining local catalog (preemptible by CRITICAL/HOVER tasks).
+        boolean lazyLoading = isLazyModelLoading();
+        int warmCap = Math.min(LOCAL_PRELOAD_WARM_RESIDENT_CAP,
+                Math.max(1, ConfigPolicies.memory().maxResidentCpuModels()));
+        int warmQueued = 0;
+        for (Map.Entry<String, LocalModelCatalog.Entry> mapEntry : catalog.entrySet()) {
+            if (!LOCAL_MODEL_SCAN_REVISION.isCurrent(scanRevision)) {
+                break;
+            }
+            String key = mapEntry.getKey();
+            LocalModelCatalog.Entry source = mapEntry.getValue();
+            if ("default".equals(key) || priorityKeys.contains(key) || source == null || source.remote) {
+                continue;
+            }
+            ModelAssembly current = modelAssemblyMap.get(key);
+            boolean needsLoad = staleIds.contains(key) || current == null || !current.isRuntimeResident();
+            if (!needsLoad) {
+                continue;
+            }
+            if (!lazyLoading || warmQueued < warmCap) {
+                scheduleCachedModelReload(key, ModelLoadPriority.BACKGROUND_PRELOAD);
+                warmQueued++;
+            } else {
+                scheduleLocalDiskCachePrewarm(key, source, scanRevision);
+            }
+        }
+    }
+
+    private static void scheduleLocalDiskCachePrewarm(String modelKey, LocalModelCatalog.Entry source, long scanRevision) {
+        if (source == null || source.remote || source.path == null
+                || (!Files.isDirectory(source.path) && isGltfFileName(source.path.getFileName().toString()))) {
+            return;
+        }
+        submitModelTask(ModelLoadPriority.BACKGROUND_PRELOAD, () -> {
+            if (!LOCAL_MODEL_SCAN_REVISION.isCurrent(scanRevision) || lazyModelSources.get(modelKey) != source) {
+                return;
+            }
+            if (residentAssemblyOrNull(modelKey) != null) {
+                return;
+            }
+            try {
+                byte[] localKey = getOrCreateLocalDiskCacheKey();
+                String cacheKey = resolveLocalDiskCacheKey(source);
+                if (localKey == null || cacheKey == null
+                        || LocalModelDataCache.hasLocalCompiled(ModelStoragePaths.cacheLocal(), cacheKey, localKey)) {
+                    return;
+                }
+                RawYsmModel raw = parseRawModelFromLocalSource(source);
+                if (raw != null && LOCAL_MODEL_SCAN_REVISION.isCurrent(scanRevision)) {
+                    writeLocalDiskCacheWithKey(cacheKey, localKey, raw);
+                }
+            } catch (Exception ignored) {
+            }
+        }, () -> { });
     }
 
     public static ModelAssembly getLocalModelContext() {
@@ -1436,15 +1732,14 @@ public class ClientModelManager {
     }
 
     private static void scanLocalModelSources(Path baseDir, boolean isAuth,
-                                              Map<String, LocalModelCatalog.Entry> catalog) throws IOException {
+                                              Map<String, LocalModelCatalog.Entry> catalog,
+                                              Map<String, Path> customSources) throws IOException {
         LocalModelCatalog.ScanResult result = LOCAL_MODEL_CATALOG.scan(baseDir, isAuth,
                 YSMFolderDeserializer::isModelFolder, lazyModelSources, catalog);
         if (!samePath(baseDir, ServerModelManager.CUSTOM)) {
             return;
         }
-        for (Map.Entry<String, Path> source : result.sources().entrySet()) {
-            localModelSourcePaths.put(source.getKey(), source.getValue());
-        }
+        customSources.putAll(result.sources());
     }
 
     private static LocalModelCatalog.Diff applyLocalModelCatalog(Map<String, LocalModelCatalog.Entry> catalog) {
@@ -1493,24 +1788,134 @@ public class ClientModelManager {
     }
 
     private static void loadLocalModelSource(String modelId, LocalModelCatalog.Entry source) throws Exception {
+        loadLocalModelSource(modelId, source, -1L, null);
+    }
+
+    private static void loadLocalModelSource(String modelId, LocalModelCatalog.Entry source, long scanRevision,
+                                             @Nullable KeyedRequestLeaseRegistry.Lease<String> requestLease) throws Exception {
         if (source.remote) return;
+        if (requestLease != null && !cpuReloadLeases.isCurrent(requestLease)) return;
         if (!Files.isDirectory(source.path) && isGltfFileName(source.path.getFileName().toString())) {
             loadLocalGltfModel(modelId, source.path, source.auth);
             return;
         }
-        RawYsmModel rawModel;
+        RawYsmModel rawModel = tryReadLocalDiskCache(source);
+        if (rawModel == null) {
+            rawModel = parseRawModelFromLocalSource(source);
+            if (rawModel != null) {
+                writeLocalDiskCache(source, rawModel);
+            }
+        }
+        if (rawModel == null) {
+            throw new IllegalStateException("Parsed null local model: " + modelId);
+        }
+        if (requestLease != null && !cpuReloadLeases.isCurrent(requestLease)) return;
+        loadLocalModel(modelId, rawModel, source.auth);
+    }
+
+    private static RawYsmModel parseRawModelFromLocalSource(LocalModelCatalog.Entry source) throws Exception {
         if (Files.isDirectory(source.path)) {
             try (YSMFolderDeserializer deserializer = new YSMFolderDeserializer(source.path)) {
-                rawModel = deserializer.deserialize();
+                return deserializer.deserialize();
             }
-        } else {
-            long size = Files.size(source.path);
-            if (size > MAX_LOCAL_MODEL_FILE_BYTES) {
-                throw new IOException("Local model file too large (" + size + " bytes), skipped: " + source.path);            }
-            byte[] data = Files.readAllBytes(source.path);
-            rawModel = parseImportModel(source.path.getFileName().toString(), data);
         }
-        loadLocalModel(modelId, rawModel, source.auth);
+        long size = Files.size(source.path);
+        if (size > MAX_LOCAL_MODEL_FILE_BYTES) {
+            throw new IOException("Local model file too large (" + size + " bytes), skipped: " + source.path);
+        }
+        byte[] data = Files.readAllBytes(source.path);
+        return parseImportModel(source.path.getFileName().toString(), data);
+    }
+
+    @Nullable
+    private static byte[] getOrCreateLocalDiskCacheKey() {
+        byte[] cached = localDiskCacheKey;
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            byte[] loaded = ModelCacheKeyStore.loadOrCreate(ModelStoragePaths.cacheLocalKeyFile());
+            localDiskCacheKey = loaded;
+            return loaded;
+        } catch (Exception e) {
+            YesSteveModel.LOGGER.debug("[SM] Local disk cache key unavailable: {}", e.toString());
+            return null;
+        }
+    }
+
+    @Nullable
+    private static String resolveLocalDiskCacheKey(LocalModelCatalog.Entry source) {
+        if (source == null || source.path == null || !Files.exists(source.path)) {
+            return null;
+        }
+        String salt = CompiledModelCacheKey.cacheNamespace() + "|" + BBToRawConverter.importCacheIdentity();
+        try {
+            Path absPath = source.path.toAbsolutePath().normalize();
+            if (!Files.isDirectory(absPath)) {
+                long size = Files.size(absPath);
+                long mtime = Files.getLastModifiedTime(absPath).toMillis();
+                CachedSourceHash prev = SOURCE_HASH_CACHE.get(absPath);
+                if (prev != null && prev.size == size && prev.mtimeMillis == mtime
+                        && prev.auth == source.auth && Objects.equals(prev.salt, salt)) {
+                    return prev.cacheKey;
+                }
+                String computed = LocalModelDataCache.computeSourceCacheKey(absPath, source.auth, salt);
+                if (computed != null) {
+                    SOURCE_HASH_CACHE.put(absPath, new CachedSourceHash(size, mtime, source.auth, salt, computed));
+                }
+                return computed;
+            }
+            return LocalModelDataCache.computeSourceCacheKey(absPath, source.auth, salt);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    @Nullable
+    private static RawYsmModel tryReadLocalDiskCache(LocalModelCatalog.Entry source) {
+        byte[] localKey = getOrCreateLocalDiskCacheKey();
+        String cacheKey = resolveLocalDiskCacheKey(source);
+        if (localKey == null || cacheKey == null) {
+            return null;
+        }
+        byte[] compiled = LocalModelDataCache.readLocalCompiled(ModelStoragePaths.cacheLocal(), cacheKey, localKey);
+        if (compiled == null) {
+            return null;
+        }
+        try {
+            return deserializeFormat32WithFooter(compiled);
+        } catch (Exception e) {
+            YesSteveModel.LOGGER.debug("[SM] Invalid local disk cache entry for {}, rebuilding: {}", source.path, e.toString());
+            return null;
+        }
+    }
+
+    private static void writeLocalDiskCache(LocalModelCatalog.Entry source, RawYsmModel rawModel) {
+        if (source == null || source.remote || rawModel == null || rawModel.mainEntity == null) {
+            return;
+        }
+        byte[] localKey = getOrCreateLocalDiskCacheKey();
+        String cacheKey = resolveLocalDiskCacheKey(source);
+        if (localKey != null && cacheKey != null) {
+            writeLocalDiskCacheWithKey(cacheKey, localKey, rawModel);
+        }
+    }
+
+    private static void writeLocalDiskCacheWithKey(String cacheKey, byte[] localKey, RawYsmModel rawModel) {
+        if (rawModel == null || rawModel.mainEntity == null) {
+            return;
+        }
+        try (YSMByteBuf serializedBuf = YSMBinarySerializer.serialize(rawModel, 32, true)) {
+            int readable = serializedBuf.getRawBuf().readableBytes();
+            if (readable <= 0 || readable > LocalModelDataCache.MAX_CACHED_PAYLOAD_BYTES) {
+                return;
+            }
+            byte[] serialized = new byte[readable];
+            serializedBuf.getRawBuf().readBytes(serialized);
+            LocalModelDataCache.writeLocalCompiled(ModelStoragePaths.cacheLocal(), cacheKey, serialized, localKey);
+        } catch (Throwable t) {
+            YesSteveModel.LOGGER.debug("[SM] Skipped local disk cache write: {}", t.toString());
+        }
     }
 
     private static void loadLocalModel(String modelId, RawYsmModel rawModel, boolean isAuth) throws Exception {
@@ -1987,7 +2392,7 @@ public class ClientModelManager {
         for (String modelId : new ArrayList<>(lazyModelSources.keySet())) {
             ModelAssembly assembly = modelAssemblyMap.get(modelId);
             if (assembly == null || !assembly.isRuntimeResident()) {
-                scheduleCachedModelReload(modelId);
+                scheduleCachedModelReload(modelId, ModelLoadPriority.BACKGROUND_PRELOAD);
             }
         }
     }
