@@ -87,6 +87,10 @@ public final class GuiModelRenderer {
      * 触碰排队细节。{@code options} 承载小人专属的 head mode / 载具对齐。</p>
      */
     public static void enqueueLivingPreview(GuiGraphicsExtractor guiGraphics, int left, int top, int right, int bottom, float originX, float originY, float scale, float partialTick, LivingAnimatable<?> animatable, GeoReplacedEntityRenderer renderer, boolean disablePreviewRotation, boolean hideEquipment, float previewYaw, float previewPitch, boolean extraPlayer, DollOptions options) {
+        enqueueLivingPreview(guiGraphics, left, top, right, bottom, originX, originY, scale, partialTick, animatable, renderer, disablePreviewRotation, hideEquipment, previewYaw, previewPitch, extraPlayer, options, null);
+    }
+
+    public static void enqueueLivingPreview(GuiGraphicsExtractor guiGraphics, int left, int top, int right, int bottom, float originX, float originY, float scale, float partialTick, LivingAnimatable<?> animatable, GeoReplacedEntityRenderer renderer, boolean disablePreviewRotation, boolean hideEquipment, float previewYaw, float previewPitch, boolean extraPlayer, DollOptions options, com.micaftic.morpher.client.renderer.preview.pip.YsmPreviewCacheKey cacheKey) {
         EntityRenderState state = new EntityRenderState();
         PreviewRenderBridge.enqueue(state, new LivingGuiPreviewRequest(
                 PreviewMath.toModelOffset(originX, left, right, scale),
@@ -101,6 +105,7 @@ public final class GuiModelRenderer {
                 extraPlayer,
                 options == null ? DollOptions.GUI_PREVIEW : options
         ));
+        GuiEntityPreviewCache.associate(state, cacheKey);
         guiGraphics.entity(state, scale, new Vector3f(), new Quaternionf(), null, left, top, right, bottom);
     }
 

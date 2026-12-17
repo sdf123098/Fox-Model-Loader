@@ -12,13 +12,16 @@ import com.micaftic.morpher.client.gui.design.FoxIcon;
 import com.micaftic.morpher.client.gui.design.FoxPalette;
 import com.micaftic.morpher.client.model.ModelAssembly;
 import com.micaftic.morpher.client.renderer.RendererManager;
+import com.micaftic.morpher.client.renderer.preview.GuiEntityPreviewCache;
 import com.micaftic.morpher.client.renderer.preview.GuiModelRenderer;
+import com.micaftic.morpher.client.renderer.preview.pip.YsmPreviewCacheKey;
 import com.micaftic.morpher.client.entity.PlayerPreviewEntity;
 import com.micaftic.morpher.client.texture.OuterFileTexture;
 import com.micaftic.morpher.client.ClientModelManager;
 import com.micaftic.morpher.client.gui.metadata.ModelDisplayAssets;
 import com.micaftic.morpher.config.GeneralConfig;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -55,9 +58,21 @@ final class FoxModelGrid {
 
         ModelAssembly assemblyOrNull(String modelId);
 
+        default ModelAssembly residentAssemblyOrNull(String modelId) {
+            return assemblyOrNull(modelId);
+        }
+
+        default void requestLazyLoad(String modelId, boolean hovered) {
+            assemblyOrNull(modelId);
+        }
+
         void markModelUsed(String modelId);
 
         String textureFor(ModelAssembly assembly);
+
+        default String cardTextureFor(String modelId, ModelAssembly assembly) {
+            return textureFor(assembly);
+        }
 
         Identifier textureLocation(AbstractTexture texture, int fallbackWidth);
 
@@ -76,6 +91,8 @@ final class FoxModelGrid {
     private final List<PlayerPreviewEntity> pool = new ArrayList<>();
     private final List<String> poolModels = new ArrayList<>();
     private final List<String> poolTextures = new ArrayList<>();
+    private final CardPreviewRefreshBudget refreshBudget = new CardPreviewRefreshBudget();
+    private final LazyCardHoverGate hoverGate = new LazyCardHoverGate();
 
     FoxModelGrid(Host host) {
         this.host = host;
@@ -92,6 +109,8 @@ final class FoxModelGrid {
         pool.clear();
         poolModels.clear();
         poolTextures.clear();
+        hoverGate.reset();
+        GuiEntityPreviewCache.clear();
     }
 
     /**
@@ -120,13 +139,74 @@ final class FoxModelGrid {
                 break;
             }
         }
+        int visibleCount = Math.min(cards.capacity(), Math.max(0, entries.size() - start));
+        long frameNanos = System.nanoTime();
+        this.refreshBudget.beginFrame(frameNanos, visibleCount, GuiEntityPreviewCache.consumePrepareNanos());
+        if (hoverIndex >= 0 && hoverIndex < entries.size()) {
+            ModelEntry hovered = entries.get(hoverIndex);
+            if (!hovered.folder() && !hovered.locked()
+                    && host.residentAssemblyOrNull(hovered.modelId()) == null
+                    && this.hoverGate.shouldTriggerLoad(hovered.modelId(), System.currentTimeMillis())) {
+                host.requestLazyLoad(hovered.modelId(), true);
+            }
+        } else {
+            this.hoverGate.reset();
+        }
+        int dirtyCount = countDirtyVisibleCards(entries, start, visibleCount, cards, hoverIndex, frameNanos);
         for (int i = 0; i < cards.capacity() && start + i < entries.size(); i++) {
             int cx = x0 + (i % cards.cols()) * (cards.cellW() + ModelPickerLayout.CARD_GAP);
             int cy = y0 + (i / cards.cols()) * (cards.cellH() + ModelPickerLayout.CARD_GAP);
             drawCard(g, entries.get(start + i), i, cx, cy, cards.cellW(), cards.cellH(),
-                    start + i == hoverIndex);
+                    start + i == hoverIndex, dirtyCount, frameNanos);
         }
         return cards;
+    }
+
+    private int countDirtyVisibleCards(List<ModelEntry> entries, int start, int visibleCount,
+                                       ModelPickerLayout.Cards cards, int hoverIndex, long frameNanos) {
+        int dirty = 0;
+        int guiScale = currentGuiScale();
+        for (int i = 0; i < visibleCount; i++) {
+            ModelEntry entry = entries.get(start + i);
+            if (entry.folder() || entry.locked()) {
+                continue;
+            }
+            ModelAssembly assembly = host.residentAssemblyOrNull(entry.modelId());
+            if (assembly == null || assembly.isGltf()) {
+                continue;
+            }
+            boolean ownArt = hasOwnCardArt(entry.modelId());
+            int nameH = ownArt ? 0 : ModelPickerLayout.nameBandH(cards.cellH());
+            int coverH = Math.max(1, cards.cellH() - nameH);
+            String textureId = host.cardTextureFor(entry.modelId(), assembly);
+            boolean priority = (start + i == hoverIndex) || host.isSelected(entry.modelId());
+            long revision = cardPreviewRevision(entry.modelId(), assembly, textureId,
+                    cards.cellW(), coverH, i, priority, frameNanos);
+            YsmPreviewCacheKey key = YsmPreviewCacheKey.card(entry.modelId(), revision, priority, false);
+            if (GuiEntityPreviewCache.needsRefresh(key, Math.max(1, cards.cellW() - 2),
+                    Math.max(1, coverH - 2), guiScale)) {
+                dirty++;
+            }
+        }
+        return dirty;
+    }
+
+    private static int currentGuiScale() {
+        try {
+            return (int) Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+        } catch (Throwable ignored) {
+            return 1;
+        }
+    }
+
+    private static long cardPreviewRevision(String modelId, ModelAssembly assembly, String textureId,
+                                            int cw, int coverH, int slot, boolean priority, long frameNanos) {
+        long base = (((long) System.identityHashCode(assembly)) << 32)
+                ^ (Objects.hash(modelId, textureId, cw, coverH) & 0xFFFFFFFFL);
+        if (priority) {
+            return base ^ CardPreviewRefreshBudget.animationRevision(frameNanos, slot, true);
+        }
+        return base;
     }
 
     private void drawEmpty(GuiGraphicsExtractor g, int x, int y, int w, int h) {
@@ -164,7 +244,7 @@ final class FoxModelGrid {
     }
 
     private void drawCard(GuiGraphicsExtractor g, ModelEntry entry, int slot, int cx, int cy, int cw, int ch,
-                          boolean hover) {
+                          boolean hover, int dirtyCount, long frameNanos) {
         boolean folder = entry.folder();
         boolean selected = !folder && host.isSelected(entry.modelId());
         boolean multi = !folder && !selected && host.isMultiSelected(entry.modelId());
@@ -185,7 +265,7 @@ final class FoxModelGrid {
             FoxDraw.roundFill(g, cx, cy, cw, ch, radius, FoxPalette.SURFACE_3);
             FoxDraw.iconCentered(g, FoxIcon.LOCK, cx, cy, cw, ch, 18, FoxPalette.TEXT_FAINT);
         } else {
-            drawModelCover(g, slot, entry.modelId(), cx, cy, cw, ch, coverH);
+            drawModelCover(g, slot, entry.modelId(), cx, cy, cw, ch, coverH, hover || selected, dirtyCount, frameNanos);
         }
 
         if (ownArt) {
@@ -234,8 +314,8 @@ final class FoxModelGrid {
     }
 
     private void drawModelCover(GuiGraphicsExtractor g, int slot, String modelId, int cx, int cy, int cw,
-                                int ch, int coverH) {
-        ModelAssembly assembly = host.assemblyOrNull(modelId);
+                                int ch, int coverH, boolean priority, int dirtyCount, long frameNanos) {
+        ModelAssembly assembly = host.residentAssemblyOrNull(modelId);
         if (assembly == null) {
             drawLoading(g, cx, cy, cw, coverH);
             return;
@@ -249,7 +329,7 @@ final class FoxModelGrid {
         }
         boolean drewFigure = false;
         if (!assembly.isGltf() && cw >= 18 && coverH >= 26) {
-            drewFigure = drawFigure(g, slot, modelId, assembly, cx, cy, cw, coverH);
+            drewFigure = drawFigure(g, slot, modelId, assembly, cx, cy, cw, coverH, priority, dirtyCount, frameNanos);
         }
         if (foreground != null && foreground != background) {
             drawCoverImage(g, foreground, cx, cy, cw, ch);
@@ -261,9 +341,9 @@ final class FoxModelGrid {
     }
 
     private boolean drawFigure(GuiGraphicsExtractor g, int slot, String modelId, ModelAssembly assembly,
-                               int cx, int cy, int cw, int coverH) {
+                               int cx, int cy, int cw, int coverH, boolean priority, int dirtyCount, long frameNanos) {
         try {
-            String textureId = host.textureFor(assembly);
+            String textureId = host.cardTextureFor(modelId, assembly);
             PlayerPreviewEntity entity = previewEntity(slot, modelId, textureId, assembly);
             if (entity == null) {
                 return false;
@@ -285,10 +365,23 @@ final class FoxModelGrid {
             int top = cy + 1;
             int right = cx + cw - 1;
             int bottom = cy + coverH - 1;
+            long revision = cardPreviewRevision(modelId, assembly, textureId, cw, coverH, slot, priority, frameNanos);
+            YsmPreviewCacheKey cacheKey = YsmPreviewCacheKey.card(modelId, revision, priority, false);
+            int guiScale = currentGuiScale();
+            boolean dirty = GuiEntityPreviewCache.needsRefresh(
+                    cacheKey, Math.max(1, right - left), Math.max(1, bottom - top), guiScale);
+            if (dirty && !this.refreshBudget.mayRefreshDirty(slot, priority, dirtyCount)) {
+                drawLoading(g, cx, cy, cw, coverH);
+                return true;
+            }
+            long renderStart = System.nanoTime();
             GuiModelRenderer.enqueueLivingPreview(g, left, top, right, bottom,
                     cx + cw / 2.0f, cy + coverH - 3.0f, scale, 0.0f, entity,
                     RendererManager.getPlayerRenderer(), disableRotation, true, yaw, 0.0f, false,
-                    GuiModelRenderer.DollOptions.GUI_PREVIEW);
+                    GuiModelRenderer.DollOptions.GUI_PREVIEW, cacheKey);
+            if (dirty) {
+                this.refreshBudget.recordRefresh(slot, System.nanoTime() - renderStart);
+            }
             return true;
         } catch (Exception ignored) {
             return false;
@@ -307,7 +400,7 @@ final class FoxModelGrid {
             // 关掉"原生卡面"时统一走实时 3D 预览，所有模型卡片外观一致。
             return false;
         }
-        ModelAssembly assembly = host.assemblyOrNull(modelId);
+        ModelAssembly assembly = host.residentAssemblyOrNull(modelId);
         if (assembly != null) {
             ModelDisplayAssets assets = assembly.getTextureRegistry();
             boolean has = assets != null
