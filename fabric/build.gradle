@@ -77,8 +77,6 @@ dependencies {
 
     implementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
 
-    implementation files(rootProject.file("libs/forgeconfigapiport-26.4.1-fabric.jar"))
-
     implementation "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
     implementation "org.ladysnake.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
     include "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
@@ -86,6 +84,8 @@ dependencies {
 
     implementation "com.electronwill.night-config:core:3.9.0"
     implementation "com.electronwill.night-config:toml:3.9.0"
+    include "com.electronwill.night-config:core:3.9.0"
+    include "com.electronwill.night-config:toml:3.9.0"
 
     compileOnly "com.terraformersmc:modmenu:$rootProject.modmenu_version"
 
@@ -132,11 +132,6 @@ tasks.named('jar', Jar) {
     archiveFileName = rootProject.ext.distributionArchiveName(releaseArchiveName)
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from(configurations.shadowBundle.collect { it.isDirectory() ? it : zipTree(it) })
-    // forgeconfigapiport is vendored (see gradle.properties); nest it by hand because Loom's
-    // `include` only accepts module components.
-    from(rootProject.file('libs/forgeconfigapiport-26.4.1-fabric.jar')) {
-        into 'META-INF/jars'
-    }
     doLast {
         def bundledCompat = zipTree(archiveFile.get().asFile).matching {
             include 'META-INF/jars/fox-model-loader-revival-caustica-compat-*.jar'

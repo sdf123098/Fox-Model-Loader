@@ -1,7 +1,6 @@
 package com.micaftic.morpher.core.gui;
 
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -19,27 +18,6 @@ public class Option<T> {
         this.getter = getter;
         this.setter = setter;
         this.pending = getter.get();
-    }
-
-    public static Option<Boolean> ofBoolean(String key, ModConfigSpec.BooleanValue cfg) {
-        return new Option<>(key, cfg::get, value -> {
-            cfg.set(value);
-            cfg.save();
-        });
-    }
-
-    public static Option<Double> ofDouble(String key, ModConfigSpec.DoubleValue cfg) {
-        return new Option<>(key, cfg::get, value -> {
-            cfg.set(value);
-            cfg.save();
-        });
-    }
-
-    public static <E extends Enum<E>> Option<E> ofEnum(String key, ModConfigSpec.EnumValue<E> cfg) {
-        return new Option<>(key, cfg::get, value -> {
-            cfg.set(value);
-            cfg.save();
-        });
     }
 
     public Component getLabel() {

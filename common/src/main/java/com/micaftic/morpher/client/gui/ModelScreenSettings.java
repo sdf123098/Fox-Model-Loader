@@ -14,7 +14,9 @@ import com.micaftic.morpher.config.ServerConfig;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.common.ModConfigSpec;
+
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Settings section of the Fox interface (boards 11-18).
@@ -302,28 +304,28 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.sound_roulette_message",
                     "gui.foxmodelloader.model_panel.setting.sound_roulette_message.desc",
                     safeBool(GeneralConfig.PRINT_ANIMATION_ROULETTE_MSG),
-                    () -> toggle(GeneralConfig.PRINT_ANIMATION_ROULETTE_MSG));
+                    () -> toggle(GeneralConfig.PRINT_ANIMATION_ROULETTE_MSG::get, GeneralConfig.PRINT_ANIMATION_ROULETTE_MSG::set, GeneralConfig.PRINT_ANIMATION_ROULETTE_MSG::save));
             view.sliderRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.sound_volume",
                     "gui.foxmodelloader.model_panel.setting.sound_volume.desc",
                     (float) (safeDouble(GeneralConfig.SOUND_VOLUME) / 100.0),
                     Math.round(safeDouble(GeneralConfig.SOUND_VOLUME)) + "%",
-                    percent -> setDouble(GeneralConfig.SOUND_VOLUME, percent));
+                    percent -> setDouble(GeneralConfig.SOUND_VOLUME::set, GeneralConfig.SOUND_VOLUME::save, percent));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.disable_self_model",
                     "gui.foxmodelloader.model_panel.setting.disable_self_model.desc",
                     safeBool(GeneralConfig.DISABLE_SELF_MODEL),
-                    () -> toggle(GeneralConfig.DISABLE_SELF_MODEL));
+                    () -> toggle(GeneralConfig.DISABLE_SELF_MODEL::get, GeneralConfig.DISABLE_SELF_MODEL::set, GeneralConfig.DISABLE_SELF_MODEL::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.disable_other_model",
                     "gui.foxmodelloader.model_panel.setting.disable_other_model.desc",
                     safeBool(GeneralConfig.DISABLE_OTHER_MODEL),
-                    () -> toggle(GeneralConfig.DISABLE_OTHER_MODEL));
+                    () -> toggle(GeneralConfig.DISABLE_OTHER_MODEL::get, GeneralConfig.DISABLE_OTHER_MODEL::set, GeneralConfig.DISABLE_OTHER_MODEL::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.disable_self_hands",
                     "gui.foxmodelloader.model_panel.setting.disable_self_hands.desc",
                     safeBool(GeneralConfig.DISABLE_SELF_HANDS),
-                    () -> toggle(GeneralConfig.DISABLE_SELF_HANDS));
+                    () -> toggle(GeneralConfig.DISABLE_SELF_HANDS::get, GeneralConfig.DISABLE_SELF_HANDS::set, GeneralConfig.DISABLE_SELF_HANDS::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.privacy_mode",
                     "gui.foxmodelloader.model_panel.setting.privacy_mode.desc",
@@ -337,7 +339,7 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.loading_state_disabled",
                     "gui.foxmodelloader.model_panel.setting.loading_state_disabled.desc",
                     safeBool(LoadingStateConfig.DISABLE_LOADING_STATE_SCREEN),
-                    () -> toggle(LoadingStateConfig.DISABLE_LOADING_STATE_SCREEN));
+                    () -> toggle(LoadingStateConfig.DISABLE_LOADING_STATE_SCREEN::get, LoadingStateConfig.DISABLE_LOADING_STATE_SCREEN::set, LoadingStateConfig.DISABLE_LOADING_STATE_SCREEN::save));
             view.dropdownRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.loading_state_position",
                     "gui.foxmodelloader.model_panel.setting.loading_state_position.desc",
@@ -381,7 +383,7 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.classic_hud_rendering",
                     "gui.foxmodelloader.model_panel.setting.classic_hud_rendering.desc",
                     !safeBool(ExtraPlayerRenderConfig.DISABLE_PLAYER_RENDER),
-                    () -> toggle(ExtraPlayerRenderConfig.DISABLE_PLAYER_RENDER));
+                    () -> toggle(ExtraPlayerRenderConfig.DISABLE_PLAYER_RENDER::get, ExtraPlayerRenderConfig.DISABLE_PLAYER_RENDER::set, ExtraPlayerRenderConfig.DISABLE_PLAYER_RENDER::save));
             view.actionRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.classic_hud_layout",
                     "gui.foxmodelloader.model_panel.setting.classic_hud_layout.desc",
@@ -392,27 +394,27 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.disable_projectile_model",
                     "gui.foxmodelloader.model_panel.setting.disable_projectile_model.desc",
                     safeBool(GeneralConfig.DISABLE_PROJECTILE_MODEL),
-                    () -> toggle(GeneralConfig.DISABLE_PROJECTILE_MODEL));
+                    () -> toggle(GeneralConfig.DISABLE_PROJECTILE_MODEL::get, GeneralConfig.DISABLE_PROJECTILE_MODEL::set, GeneralConfig.DISABLE_PROJECTILE_MODEL::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.disable_vehicle_model",
                     "gui.foxmodelloader.model_panel.setting.disable_vehicle_model.desc",
                     safeBool(GeneralConfig.DISABLE_VEHICLE_MODEL),
-                    () -> toggle(GeneralConfig.DISABLE_VEHICLE_MODEL));
+                    () -> toggle(GeneralConfig.DISABLE_VEHICLE_MODEL::get, GeneralConfig.DISABLE_VEHICLE_MODEL::set, GeneralConfig.DISABLE_VEHICLE_MODEL::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.disable_external_fp_anim",
                     "gui.foxmodelloader.model_panel.setting.disable_external_fp_anim.desc",
                     safeBool(GeneralConfig.DISABLE_EXTERNAL_FP_ANIM),
-                    () -> toggle(GeneralConfig.DISABLE_EXTERNAL_FP_ANIM));
+                    () -> toggle(GeneralConfig.DISABLE_EXTERNAL_FP_ANIM::get, GeneralConfig.DISABLE_EXTERNAL_FP_ANIM::set, GeneralConfig.DISABLE_EXTERNAL_FP_ANIM::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.shader_glow_compatibility",
                     "gui.foxmodelloader.model_panel.setting.shader_glow_compatibility.desc",
                     safeBool(GeneralConfig.DISABLE_MODEL_GLOW_IN_SHADERPACK),
-                    () -> toggle(GeneralConfig.DISABLE_MODEL_GLOW_IN_SHADERPACK));
+                    () -> toggle(GeneralConfig.DISABLE_MODEL_GLOW_IN_SHADERPACK::get, GeneralConfig.DISABLE_MODEL_GLOW_IN_SHADERPACK::set, GeneralConfig.DISABLE_MODEL_GLOW_IN_SHADERPACK::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.disable_face_culling",
                     "gui.foxmodelloader.model_panel.setting.disable_face_culling.desc",
                     safeBool(GeneralConfig.DISABLE_MODEL_FACE_CULLING),
-                    () -> toggle(GeneralConfig.DISABLE_MODEL_FACE_CULLING));
+                    () -> toggle(GeneralConfig.DISABLE_MODEL_FACE_CULLING::get, GeneralConfig.DISABLE_MODEL_FACE_CULLING::set, GeneralConfig.DISABLE_MODEL_FACE_CULLING::save));
         }
 
         private static void performance(ModelScreenSettings view, GuiGraphicsExtractor g, int x, int y, int w,
@@ -430,7 +432,7 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.java_vector_renderer",
                     "gui.foxmodelloader.model_panel.setting.java_vector_renderer.desc",
                     safeBool(GeneralConfig.EXPERIMENTAL_JAVA_VECTOR_RENDERER),
-                    () -> toggle(GeneralConfig.EXPERIMENTAL_JAVA_VECTOR_RENDERER));
+                    () -> toggle(GeneralConfig.EXPERIMENTAL_JAVA_VECTOR_RENDERER::get, GeneralConfig.EXPERIMENTAL_JAVA_VECTOR_RENDERER::set, GeneralConfig.EXPERIMENTAL_JAVA_VECTOR_RENDERER::save));
             view.dropdownRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.native_simd_policy",
                     "gui.foxmodelloader.model_panel.setting.native_simd_policy.desc",
@@ -440,12 +442,12 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.animation_distance_lod",
                     "gui.foxmodelloader.model_panel.setting.animation_distance_lod.desc",
                     safeBool(GeneralConfig.ANIMATION_DISTANCE_LOD),
-                    () -> toggle(GeneralConfig.ANIMATION_DISTANCE_LOD));
+                    () -> toggle(GeneralConfig.ANIMATION_DISTANCE_LOD::get, GeneralConfig.ANIMATION_DISTANCE_LOD::set, GeneralConfig.ANIMATION_DISTANCE_LOD::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.network_bandwidth_limit",
                     "gui.foxmodelloader.model_panel.setting.network_bandwidth_limit.desc",
                     safeBool(ServerConfig.ENABLE_GLOBAL_BANDWIDTH_LIMIT),
-                    () -> toggle(ServerConfig.ENABLE_GLOBAL_BANDWIDTH_LIMIT));
+                    () -> toggle(ServerConfig.ENABLE_GLOBAL_BANDWIDTH_LIMIT::get, ServerConfig.ENABLE_GLOBAL_BANDWIDTH_LIMIT::set, ServerConfig.ENABLE_GLOBAL_BANDWIDTH_LIMIT::save));
             view.actionRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.open_cache",
                     "gui.foxmodelloader.model_panel.setting.open_cache.desc",
@@ -463,32 +465,32 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.lazy_model_loading",
                     "gui.foxmodelloader.model_panel.setting.lazy_model_loading.desc",
                     safeBool(GeneralConfig.LAZY_MODEL_LOADING),
-                    () -> toggle(GeneralConfig.LAZY_MODEL_LOADING));
+                    () -> toggle(GeneralConfig.LAZY_MODEL_LOADING::get, GeneralConfig.LAZY_MODEL_LOADING::set, GeneralConfig.LAZY_MODEL_LOADING::save));
             view.stepperRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.gpu_cache_limit",
                     "gui.foxmodelloader.model_panel.setting.gpu_cache_limit.desc",
                     safeInt(GeneralConfig.MAX_CACHED_GPU_MODELS) + "",
-                    () -> stepInt(GeneralConfig.MAX_CACHED_GPU_MODELS, -1, 0, 512),
-                    () -> stepInt(GeneralConfig.MAX_CACHED_GPU_MODELS, 1, 0, 512));
+                    () -> stepInt(GeneralConfig.MAX_CACHED_GPU_MODELS::get, GeneralConfig.MAX_CACHED_GPU_MODELS::set, GeneralConfig.MAX_CACHED_GPU_MODELS::save, -1, 0, 512),
+                    () -> stepInt(GeneralConfig.MAX_CACHED_GPU_MODELS::get, GeneralConfig.MAX_CACHED_GPU_MODELS::set, GeneralConfig.MAX_CACHED_GPU_MODELS::save, 1, 0, 512));
             view.stepperRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.cpu_cache_limit",
                     "gui.foxmodelloader.model_panel.setting.cpu_cache_limit.desc",
                     safeInt(GeneralConfig.MAX_RESIDENT_CPU_MODELS) + "",
-                    () -> stepInt(GeneralConfig.MAX_RESIDENT_CPU_MODELS, -4, 1, 512),
-                    () -> stepInt(GeneralConfig.MAX_RESIDENT_CPU_MODELS, 4, 1, 512));
+                    () -> stepInt(GeneralConfig.MAX_RESIDENT_CPU_MODELS::get, GeneralConfig.MAX_RESIDENT_CPU_MODELS::set, GeneralConfig.MAX_RESIDENT_CPU_MODELS::save, -4, 1, 512),
+                    () -> stepInt(GeneralConfig.MAX_RESIDENT_CPU_MODELS::get, GeneralConfig.MAX_RESIDENT_CPU_MODELS::set, GeneralConfig.MAX_RESIDENT_CPU_MODELS::save, 4, 1, 512));
             view.stepperRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.unused_model_ttl",
                     "gui.foxmodelloader.model_panel.setting.unused_model_ttl.desc",
                     safeInt(GeneralConfig.UNUSED_MODEL_TTL_SECONDS) + "s",
-                    () -> stepInt(GeneralConfig.UNUSED_MODEL_TTL_SECONDS, -30, 30, 86400),
-                    () -> stepInt(GeneralConfig.UNUSED_MODEL_TTL_SECONDS, 30, 30, 86400));
+                    () -> stepInt(GeneralConfig.UNUSED_MODEL_TTL_SECONDS::get, GeneralConfig.UNUSED_MODEL_TTL_SECONDS::set, GeneralConfig.UNUSED_MODEL_TTL_SECONDS::save, -30, 30, 86400),
+                    () -> stepInt(GeneralConfig.UNUSED_MODEL_TTL_SECONDS::get, GeneralConfig.UNUSED_MODEL_TTL_SECONDS::set, GeneralConfig.UNUSED_MODEL_TTL_SECONDS::save, 30, 30, 86400));
             view.stepperRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.audio_cache_limit",
                     "gui.foxmodelloader.model_panel.setting.audio_cache_limit.desc",
                     (safeInt(GeneralConfig.AUDIO_CACHE_MAX_BYTES) / (1024 * 1024)) + " MB",
-                    () -> stepLong(GeneralConfig.AUDIO_CACHE_MAX_BYTES, -16L * 1024 * 1024,
+                    () -> stepLong(GeneralConfig.AUDIO_CACHE_MAX_BYTES::get, GeneralConfig.AUDIO_CACHE_MAX_BYTES::set, GeneralConfig.AUDIO_CACHE_MAX_BYTES::save, -16L * 1024 * 1024,
                             0, 512L * 1024 * 1024),
-                    () -> stepLong(GeneralConfig.AUDIO_CACHE_MAX_BYTES, 16L * 1024 * 1024,
+                    () -> stepLong(GeneralConfig.AUDIO_CACHE_MAX_BYTES::get, GeneralConfig.AUDIO_CACHE_MAX_BYTES::set, GeneralConfig.AUDIO_CACHE_MAX_BYTES::save, 16L * 1024 * 1024,
                             0, 512L * 1024 * 1024));
             view.actionRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.clear_cache",
@@ -504,7 +506,7 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.show_model_id_first",
                     "gui.foxmodelloader.model_panel.setting.show_model_id_first.desc",
                     safeBool(GeneralConfig.SHOW_MODEL_ID_FIRST),
-                    () -> toggle(GeneralConfig.SHOW_MODEL_ID_FIRST));
+                    () -> toggle(GeneralConfig.SHOW_MODEL_ID_FIRST::get, GeneralConfig.SHOW_MODEL_ID_FIRST::set, GeneralConfig.SHOW_MODEL_ID_FIRST::save));
             view.actionRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.developer.action.dump_state",
                     "gui.foxmodelloader.model_panel.developer.action.dump_state.desc",
@@ -519,62 +521,62 @@ final class ModelScreenSettings {
                     "gui.foxmodelloader.model_panel.setting.developer_state_writeback",
                     "gui.foxmodelloader.model_panel.setting.developer_state_writeback.desc",
                     safeBool(GeneralConfig.DEVELOPER_STATE_WRITEBACK),
-                    () -> toggle(GeneralConfig.DEVELOPER_STATE_WRITEBACK));
+                    () -> toggle(GeneralConfig.DEVELOPER_STATE_WRITEBACK::get, GeneralConfig.DEVELOPER_STATE_WRITEBACK::set, GeneralConfig.DEVELOPER_STATE_WRITEBACK::save));
             view.sectionRow(g, x, y + i++ * view.rowH(), w,
                     "gui.foxmodelloader.model_panel.developer.section.logging");
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.animation_debug_log",
                     "gui.foxmodelloader.model_panel.setting.animation_debug_log.desc",
                     safeBool(GeneralConfig.ANIMATION_DEBUG_LOG),
-                    () -> toggle(GeneralConfig.ANIMATION_DEBUG_LOG));
+                    () -> toggle(GeneralConfig.ANIMATION_DEBUG_LOG::get, GeneralConfig.ANIMATION_DEBUG_LOG::set, GeneralConfig.ANIMATION_DEBUG_LOG::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.animation_roulette_debug_log",
                     "gui.foxmodelloader.model_panel.setting.animation_roulette_debug_log.desc",
                     safeBool(GeneralConfig.ANIMATION_ROULETTE_DEBUG_LOG),
-                    () -> toggle(GeneralConfig.ANIMATION_ROULETTE_DEBUG_LOG));
+                    () -> toggle(GeneralConfig.ANIMATION_ROULETTE_DEBUG_LOG::get, GeneralConfig.ANIMATION_ROULETTE_DEBUG_LOG::set, GeneralConfig.ANIMATION_ROULETTE_DEBUG_LOG::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.input_debug_log",
                     "gui.foxmodelloader.model_panel.setting.input_debug_log.desc",
                     safeBool(GeneralConfig.INPUT_STATE_DEBUG_LOG),
-                    () -> toggle(GeneralConfig.INPUT_STATE_DEBUG_LOG));
+                    () -> toggle(GeneralConfig.INPUT_STATE_DEBUG_LOG::get, GeneralConfig.INPUT_STATE_DEBUG_LOG::set, GeneralConfig.INPUT_STATE_DEBUG_LOG::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.resource_monitor_log",
                     "gui.foxmodelloader.model_panel.setting.resource_monitor_log.desc",
                     safeBool(GeneralConfig.RESOURCE_STATION_MONITOR_LOG),
-                    () -> toggle(GeneralConfig.RESOURCE_STATION_MONITOR_LOG));
+                    () -> toggle(GeneralConfig.RESOURCE_STATION_MONITOR_LOG::get, GeneralConfig.RESOURCE_STATION_MONITOR_LOG::set, GeneralConfig.RESOURCE_STATION_MONITOR_LOG::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.config.network_online_debug_log",
                     "gui.foxmodelloader.config.network_online_debug_log.desc",
                     safeBool(GeneralConfig.NETWORK_ONLINE_DEBUG_LOG),
-                    () -> toggle(GeneralConfig.NETWORK_ONLINE_DEBUG_LOG));
+                    () -> toggle(GeneralConfig.NETWORK_ONLINE_DEBUG_LOG::get, GeneralConfig.NETWORK_ONLINE_DEBUG_LOG::set, GeneralConfig.NETWORK_ONLINE_DEBUG_LOG::save));
             view.sectionRow(g, x, y + i++ * view.rowH(), w,
                     "gui.foxmodelloader.model_panel.developer.section.profiling");
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.model_memory_profiler",
                     "gui.foxmodelloader.model_panel.setting.model_memory_profiler.desc",
                     safeBool(GeneralConfig.MODEL_MEMORY_PROFILER),
-                    () -> toggle(GeneralConfig.MODEL_MEMORY_PROFILER));
+                    () -> toggle(GeneralConfig.MODEL_MEMORY_PROFILER::get, GeneralConfig.MODEL_MEMORY_PROFILER::set, GeneralConfig.MODEL_MEMORY_PROFILER::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.animation_frame_profiler",
                     "gui.foxmodelloader.model_panel.setting.animation_frame_profiler.desc",
                     safeBool(GeneralConfig.ANIMATION_FRAME_PROFILER),
-                    () -> toggle(GeneralConfig.ANIMATION_FRAME_PROFILER));
+                    () -> toggle(GeneralConfig.ANIMATION_FRAME_PROFILER::get, GeneralConfig.ANIMATION_FRAME_PROFILER::set, GeneralConfig.ANIMATION_FRAME_PROFILER::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.model_panel.setting.import_performance_log",
                     "gui.foxmodelloader.model_panel.setting.import_performance_log.desc",
                     safeBool(GeneralConfig.MODEL_IMPORT_PERFORMANCE_LOG),
-                    () -> toggle(GeneralConfig.MODEL_IMPORT_PERFORMANCE_LOG));
+                    () -> toggle(GeneralConfig.MODEL_IMPORT_PERFORMANCE_LOG::get, GeneralConfig.MODEL_IMPORT_PERFORMANCE_LOG::set, GeneralConfig.MODEL_IMPORT_PERFORMANCE_LOG::save));
             view.boolRow(g, x, y + i++ * view.rowH(), w, mouseX, mouseY,
                     "gui.foxmodelloader.config.warn_repeated_animation_evaluation",
                     "gui.foxmodelloader.config.warn_repeated_animation_evaluation.desc",
                     safeBool(GeneralConfig.WARN_REPEATED_ANIMATION_EVALUATION),
-                    () -> toggle(GeneralConfig.WARN_REPEATED_ANIMATION_EVALUATION));
+                    () -> toggle(GeneralConfig.WARN_REPEATED_ANIMATION_EVALUATION::get, GeneralConfig.WARN_REPEATED_ANIMATION_EVALUATION::set, GeneralConfig.WARN_REPEATED_ANIMATION_EVALUATION::save));
         }
     }
 
     // ------------------------------------------------------------- config glue
 
-    static boolean safeBool(ModConfigSpec.BooleanValue value) {
+    static boolean safeBool(Supplier<Boolean> value) {
         try {
             return value.get();
         } catch (Exception exception) {
@@ -582,7 +584,7 @@ final class ModelScreenSettings {
         }
     }
 
-    static int safeInt(ModConfigSpec.IntValue value) {
+    static int safeInt(Supplier<Integer> value) {
         try {
             return value.get();
         } catch (Exception exception) {
@@ -590,7 +592,7 @@ final class ModelScreenSettings {
         }
     }
 
-    static double safeDouble(ModConfigSpec.DoubleValue value) {
+    static double safeDouble(Supplier<Double> value) {
         try {
             return value.get();
         } catch (Exception exception) {
@@ -598,25 +600,25 @@ final class ModelScreenSettings {
         }
     }
 
-    private static void toggle(ModConfigSpec.BooleanValue value) {
-        value.set(!safeBool(value));
-        value.save();
+    private static void toggle(Supplier<Boolean> getter, Consumer<Boolean> setter, Runnable saver) {
+        setter.accept(!safeBool(getter));
+        saver.run();
     }
 
-    private static void setDouble(ModConfigSpec.DoubleValue value, int percent) {
-        value.set(Math.max(0.0, Math.min(100.0, percent)));
-        value.save();
+    private static void setDouble(Consumer<Double> setter, Runnable saver, int percent) {
+        setter.accept(Math.max(0.0, Math.min(100.0, percent)));
+        saver.run();
     }
 
-    private static void stepInt(ModConfigSpec.IntValue value, int delta, int min, int max) {
-        value.set(Math.max(min, Math.min(max, safeInt(value) + delta)));
-        value.save();
+    private static void stepInt(Supplier<Integer> getter, Consumer<Integer> setter, Runnable saver, int delta, int min, int max) {
+        setter.accept(Math.max(min, Math.min(max, safeInt(getter) + delta)));
+        saver.run();
     }
 
-    private static void stepLong(ModConfigSpec.IntValue value, long delta, long min, long max) {
-        long next = Math.max(min, Math.min(max, safeInt(value) + delta));
-        value.set((int) next);
-        value.save();
+    private static void stepLong(Supplier<Integer> getter, Consumer<Integer> setter, Runnable saver, long delta, long min, long max) {
+        long next = Math.max(min, Math.min(max, safeInt(getter) + delta));
+        setter.accept((int) next);
+        saver.run();
     }
 
     private static String loadingPositionText() {

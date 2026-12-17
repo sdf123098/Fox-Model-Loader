@@ -32,7 +32,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import java.util.function.Supplier;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -765,7 +765,7 @@ public final class ModernPlayerModelScreenController {
     // 内部工具（从 Screen 搬运，逻辑不变）
     // ================================================================
 
-    private static boolean safeBool(ModConfigSpec.BooleanValue value) {
+    private static boolean safeBool(Supplier<Boolean> value) {
         try {
             return value.get();
         } catch (Exception e) {
