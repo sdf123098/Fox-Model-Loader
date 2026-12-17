@@ -36,8 +36,7 @@
     "fabricloader": ">=0.16.10",
     "minecraft": ">=26.1 <26.2",
     "java": ">=25",
-    "fabric-api": "*",
-    "forgeconfigapiport": "*"
+    "fabric-api": "*"
   },
   "breaks": {
     "sparkle_morpher": "*"

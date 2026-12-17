@@ -1,104 +1,104 @@
 package com.micaftic.morpher.config;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import com.micaftic.morpher.core.config.YsmTomlConfigSpec;
 import com.micaftic.morpher.core.render.SmRenderBackendMode;
 
 public class GeneralConfig {
 
-    public static ModConfigSpec.BooleanValue DISCLAIMER_SHOW;
+    public static YsmTomlConfigSpec.BooleanValue DISCLAIMER_SHOW;
 
-    public static ModConfigSpec.BooleanValue PRINT_ANIMATION_ROULETTE_MSG;
+    public static YsmTomlConfigSpec.BooleanValue PRINT_ANIMATION_ROULETTE_MSG;
 
-    public static ModConfigSpec.BooleanValue DISABLE_SELF_MODEL;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_SELF_MODEL;
 
-    public static ModConfigSpec.BooleanValue DISABLE_OTHER_MODEL;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_OTHER_MODEL;
 
-    public static ModConfigSpec.BooleanValue DISABLE_SELF_HANDS;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_SELF_HANDS;
 
-    public static ModConfigSpec.BooleanValue DISABLE_PROJECTILE_MODEL;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_PROJECTILE_MODEL;
 
-    public static ModConfigSpec.BooleanValue DISABLE_VEHICLE_MODEL;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_VEHICLE_MODEL;
 
-    public static ModConfigSpec.BooleanValue DISABLE_EXTERNAL_FP_ANIM;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_EXTERNAL_FP_ANIM;
 
-    public static ModConfigSpec.BooleanValue USE_COMPATIBILITY_RENDERER;
+    public static YsmTomlConfigSpec.BooleanValue USE_COMPATIBILITY_RENDERER;
 
-    public static ModConfigSpec.DoubleValue SOUND_VOLUME;
+    public static YsmTomlConfigSpec.DoubleValue SOUND_VOLUME;
 
-    public static ModConfigSpec.BooleanValue SHOW_MODEL_ID_FIRST;
-    public static ModConfigSpec.EnumValue<ModelPickerStyle> MODEL_PICKER_STYLE;
+    public static YsmTomlConfigSpec.BooleanValue SHOW_MODEL_ID_FIRST;
+    public static YsmTomlConfigSpec.EnumValue<ModelPickerStyle> MODEL_PICKER_STYLE;
 
     /** 卡片是否优先用模型包自带的原生卡面（gui_background / gui_foreground）。 */
-    public static ModConfigSpec.BooleanValue SHOW_NATIVE_MODEL_CARD;
+    public static YsmTomlConfigSpec.BooleanValue SHOW_NATIVE_MODEL_CARD;
 
-    public static ModConfigSpec.BooleanValue SOPHISTICATEDBACKPACK;
+    public static YsmTomlConfigSpec.BooleanValue SOPHISTICATEDBACKPACK;
 
-    public static ModConfigSpec.BooleanValue PARCOOL;
+    public static YsmTomlConfigSpec.BooleanValue PARCOOL;
 
-    public static ModConfigSpec.BooleanValue USE_GPU_RENDERER;
+    public static YsmTomlConfigSpec.BooleanValue USE_GPU_RENDERER;
 
-    public static ModConfigSpec.EnumValue<NativeSimdPolicy> NATIVE_SIMD_POLICY;
+    public static YsmTomlConfigSpec.EnumValue<NativeSimdPolicy> NATIVE_SIMD_POLICY;
 
-    public static ModConfigSpec.EnumValue<NativeSimdValidationMode> NATIVE_SIMD_VALIDATION_MODE;
+    public static YsmTomlConfigSpec.EnumValue<NativeSimdValidationMode> NATIVE_SIMD_VALIDATION_MODE;
 
-    public static ModConfigSpec.BooleanValue NATIVE_SIMD_COMPATIBILITY_LOG;
+    public static YsmTomlConfigSpec.BooleanValue NATIVE_SIMD_COMPATIBILITY_LOG;
 
-    public static ModConfigSpec.BooleanValue EXPERIMENTAL_JAVA_VECTOR_RENDERER;
+    public static YsmTomlConfigSpec.BooleanValue EXPERIMENTAL_JAVA_VECTOR_RENDERER;
 
-    public static ModConfigSpec.EnumValue<SmRenderBackendMode> GRAPHICS_BACKEND_MODE;
+    public static YsmTomlConfigSpec.EnumValue<SmRenderBackendMode> GRAPHICS_BACKEND_MODE;
 
-    public static ModConfigSpec.BooleanValue DISABLE_RAW_OPENGL_ON_NON_OPENGL;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_RAW_OPENGL_ON_NON_OPENGL;
 
-    public static ModConfigSpec.BooleanValue ENABLE_OPENGL_LEGACY_GPU_RENDERER;
+    public static YsmTomlConfigSpec.BooleanValue ENABLE_OPENGL_LEGACY_GPU_RENDERER;
 
-    public static ModConfigSpec.BooleanValue ENABLE_OPENGL_GUI_BLUR;
+    public static YsmTomlConfigSpec.BooleanValue ENABLE_OPENGL_GUI_BLUR;
 
-    public static ModConfigSpec.BooleanValue MODEL_MEMORY_PROFILER;
+    public static YsmTomlConfigSpec.BooleanValue MODEL_MEMORY_PROFILER;
 
-    public static ModConfigSpec.BooleanValue MODEL_IMPORT_PERFORMANCE_LOG;
+    public static YsmTomlConfigSpec.BooleanValue MODEL_IMPORT_PERFORMANCE_LOG;
 
-    public static ModConfigSpec.BooleanValue ANIMATION_FRAME_PROFILER;
+    public static YsmTomlConfigSpec.BooleanValue ANIMATION_FRAME_PROFILER;
 
-    public static ModConfigSpec.BooleanValue ANIMATION_DEBUG_LOG;
+    public static YsmTomlConfigSpec.BooleanValue ANIMATION_DEBUG_LOG;
 
-    public static ModConfigSpec.BooleanValue DEVELOPER_STATE_WRITEBACK;
+    public static YsmTomlConfigSpec.BooleanValue DEVELOPER_STATE_WRITEBACK;
 
-    public static ModConfigSpec.BooleanValue ANIMATION_ROULETTE_DEBUG_LOG;
+    public static YsmTomlConfigSpec.BooleanValue ANIMATION_ROULETTE_DEBUG_LOG;
 
-    public static ModConfigSpec.BooleanValue INPUT_STATE_DEBUG_LOG;
+    public static YsmTomlConfigSpec.BooleanValue INPUT_STATE_DEBUG_LOG;
 
-    public static ModConfigSpec.BooleanValue EXPERIMENTAL_FALLBACK_ELYTRA_WITHOUT_LOCATOR;
+    public static YsmTomlConfigSpec.BooleanValue EXPERIMENTAL_FALLBACK_ELYTRA_WITHOUT_LOCATOR;
 
-    public static ModConfigSpec.BooleanValue EXPERIMENTAL_ENABLE_ELYTRA_FOR_DEFAULT_AND_MISC_MODELS;
+    public static YsmTomlConfigSpec.BooleanValue EXPERIMENTAL_ENABLE_ELYTRA_FOR_DEFAULT_AND_MISC_MODELS;
 
-    public static ModConfigSpec.BooleanValue WARN_REPEATED_ANIMATION_EVALUATION;
+    public static YsmTomlConfigSpec.BooleanValue WARN_REPEATED_ANIMATION_EVALUATION;
 
-    public static ModConfigSpec.BooleanValue RESOURCE_STATION_MONITOR_LOG;
+    public static YsmTomlConfigSpec.BooleanValue RESOURCE_STATION_MONITOR_LOG;
 
-    public static ModConfigSpec.BooleanValue NETWORK_ONLINE_DEBUG_LOG;
+    public static YsmTomlConfigSpec.BooleanValue NETWORK_ONLINE_DEBUG_LOG;
 
-    public static ModConfigSpec.BooleanValue GPU_DEBUG_LOG;
+    public static YsmTomlConfigSpec.BooleanValue GPU_DEBUG_LOG;
 
-    public static ModConfigSpec.BooleanValue GPU_DEBUG_VERBOSE_LOG;
+    public static YsmTomlConfigSpec.BooleanValue GPU_DEBUG_VERBOSE_LOG;
 
-    public static ModConfigSpec.IntValue MAX_CACHED_GPU_MODELS;
+    public static YsmTomlConfigSpec.IntValue MAX_CACHED_GPU_MODELS;
 
-    public static ModConfigSpec.BooleanValue LAZY_MODEL_LOADING;
+    public static YsmTomlConfigSpec.BooleanValue LAZY_MODEL_LOADING;
 
-    public static ModConfigSpec.BooleanValue PRIVACY_MODE;
+    public static YsmTomlConfigSpec.BooleanValue PRIVACY_MODE;
 
-    public static ModConfigSpec.IntValue MAX_RESIDENT_CPU_MODELS;
+    public static YsmTomlConfigSpec.IntValue MAX_RESIDENT_CPU_MODELS;
 
-    public static ModConfigSpec.IntValue UNUSED_MODEL_TTL_SECONDS;
+    public static YsmTomlConfigSpec.IntValue UNUSED_MODEL_TTL_SECONDS;
 
-    public static ModConfigSpec.IntValue AUDIO_CACHE_MAX_BYTES;
+    public static YsmTomlConfigSpec.IntValue AUDIO_CACHE_MAX_BYTES;
 
-    public static ModConfigSpec.BooleanValue DISABLE_MODEL_GLOW_IN_SHADERPACK;
-    public static ModConfigSpec.BooleanValue DISABLE_MODEL_FACE_CULLING;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_MODEL_GLOW_IN_SHADERPACK;
+    public static YsmTomlConfigSpec.BooleanValue DISABLE_MODEL_FACE_CULLING;
 
-    public static ModConfigSpec.BooleanValue ANIMATION_DISTANCE_LOD;
+    public static YsmTomlConfigSpec.BooleanValue ANIMATION_DISTANCE_LOD;
 
-    public static ModConfigSpec.EnumValue<RouletteContentMode> ROULETTE_CONTENT_MODE;
+    public static YsmTomlConfigSpec.EnumValue<RouletteContentMode> ROULETTE_CONTENT_MODE;
 
     public enum RouletteContentMode {
         ORIGINAL,
@@ -145,27 +145,27 @@ public class GeneralConfig {
         CRASH_TEST
     }
 
-    public static boolean safeGet(ModConfigSpec.BooleanValue value) {
+    public static boolean safeGet(YsmTomlConfigSpec.BooleanValue value) {
         return safeGet(value, false);
     }
 
-    public static boolean safeGet(ModConfigSpec.BooleanValue value, boolean fallback) {
-        try { return value == null ? fallback : value.get(); } catch (IllegalStateException e) { return fallback; }
+    public static boolean safeGet(YsmTomlConfigSpec.BooleanValue value, boolean fallback) {
+        try { return value == null ? fallback : value.get(); } catch (Exception e) { return fallback; }
     }
 
-    public static <T extends Enum<T>> T safeGet(ModConfigSpec.EnumValue<T> value, T fallback) {
-        try { return value == null ? fallback : value.get(); } catch (IllegalStateException e) { return fallback; }
+    public static <T extends Enum<T>> T safeGet(YsmTomlConfigSpec.EnumValue<T> value, T fallback) {
+        try { return value == null ? fallback : value.get(); } catch (Exception e) { return fallback; }
     }
 
-    public static ModConfigSpec buildSpec() {
-        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+    public static YsmTomlConfigSpec buildSpec() {
+        YsmTomlConfigSpec.Builder builder = new YsmTomlConfigSpec.Builder();
         defineGeneral(builder);
         ExtraPlayerRenderConfig.define(builder);
         LoadingStateConfig.define(builder);
         return builder.build();
     }
 
-    public static void defineGeneral(ModConfigSpec.Builder builder) {
+    public static void defineGeneral(YsmTomlConfigSpec.Builder builder) {
         builder.push("general");
         builder.comment("Whether to display disclaimer GUI");
         DISCLAIMER_SHOW = builder.define("DisclaimerShow", false);

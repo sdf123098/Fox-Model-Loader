@@ -164,6 +164,8 @@ dependencies {
     jarJar "com.github.TartaricAlkaline:ImageStream:-SNAPSHOT"
 
     testImplementation "org.junit.jupiter:junit-jupiter:5.12.1"
+    testImplementation "com.electronwill.night-config:core:3.9.0"
+    testImplementation "com.electronwill.night-config:toml:3.9.0"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
     testImplementation "net.neoforged:neoforge:$neo_version"
     testImplementation "net.neoforged:minecraft-dependencies:$minecraft_version"

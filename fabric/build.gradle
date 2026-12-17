@@ -61,9 +61,6 @@ dependencies {
 
     implementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
 
-    implementation "maven.modrinth:forge-config-api-port:$rootProject.forge_config_api_port_version"
-    include "maven.modrinth:forge-config-api-port:$rootProject.forge_config_api_port_version"
-
     implementation "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
     implementation "org.ladysnake.cardinal-components-api:cardinal-components-entity:$rootProject.cardinal_components_version"
     include "org.ladysnake.cardinal-components-api:cardinal-components-base:$rootProject.cardinal_components_version"
@@ -71,6 +68,8 @@ dependencies {
 
     implementation "com.electronwill.night-config:core:3.9.0"
     implementation "com.electronwill.night-config:toml:3.9.0"
+    include "com.electronwill.night-config:core:3.9.0"
+    include "com.electronwill.night-config:toml:3.9.0"
 
     compileOnly "com.terraformersmc:modmenu:$rootProject.modmenu_version"
 

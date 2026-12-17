@@ -1,13 +1,13 @@
 package com.micaftic.morpher.core.api.config;
 
-import net.neoforged.fml.config.ModConfig;
+import com.micaftic.morpher.core.config.YsmTomlConfigSpec;
 
 public final class ConfigRegistration {
 
     private ConfigRegistration() {
     }
 
-    public static void register(String modId, ModConfig.Type type, Object spec) {
+    public static void register(String modId, YsmTomlConfigSpec.Type type, YsmTomlConfigSpec spec) {
         com.micaftic.morpher.core.api.config.fabric.ConfigRegistrationImpl.register(modId, type, spec);
     }
 }

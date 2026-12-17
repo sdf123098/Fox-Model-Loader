@@ -17,19 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Enforces the R12.3 common-source loader boundary.
  *
- * <p>The unified repository keeps the shared config classes in {@code common/src/main/java}.
- * They import {@code net.neoforged.neoforge.common.ModConfigSpec}, which is not a
- * loader-specific API at runtime: Fabric gets the identical type from the
- * {@code forge-config-api-port} mod that is already a hard dependency, and NeoForge ships it
- * natively. That single package is therefore allow-listed; every other
- * {@code net.fabricmc} / {@code net.neoforged} / {@code net.minecraftforge} import still
- * counts as a violation.</p>
+ * <p>{@code common/src/main/java} must not import any {@code net.fabricmc}, {@code net.neoforged},
+ * or {@code net.minecraftforge} APIs.</p>
  */
 class LoaderCommonSourceBoundaryTest {
     private static final Pattern LOADER_IMPORT = Pattern.compile("^\\s*import\\s+(?:net\\.fabricmc|net\\.neoforged|net\\.minecraftforge)\\.");
-
-    /** Provided identically on both loader classpaths by forge-config-api-port. */
-    private static final String PORTED_CONFIG_SPEC_IMPORT = "net.neoforged.neoforge.common.ModConfigSpec";
 
     @Test
     void commonSourceSetDoesNotImportLoaderApis() throws IOException {
@@ -44,7 +36,6 @@ class LoaderCommonSourceBoundaryTest {
                     for (int i = 0; i < lines.size(); i++) {
                         String line = lines.get(i);
                         if (!LOADER_IMPORT.matcher(line).find()) continue;
-                        if (line.contains(PORTED_CONFIG_SPEC_IMPORT)) continue;
                         violations.add(repository.relativize(file) + ":" + (i + 1) + " " + line.trim());
                     }
                 } catch (IOException exception) { throw new BoundaryScanException(exception); }
