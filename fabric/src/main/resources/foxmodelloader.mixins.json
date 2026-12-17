@@ -16,7 +16,7 @@
     "client.CommandEncoderAccessor",
     "client.GpuDeviceAccessor", "client.LevelRendererAccessor",
     "client.MinecraftAccessor",
-    "client.ClientPacketListenerMixin", "client.EntityRenderDispatcherAccessor", "client.EntityRenderDispatcherMixin", "client.FishingHookAccessor", "client.GuiEntityRendererMixin", "client.InventoryScreenMixin",
+    "client.ClientPacketListenerMixin", "client.EntityRenderDispatcherAccessor", "client.EntityRenderDispatcherMixin", "client.FishingHookAccessor", "client.GuiEntityRendererMixin", "client.GuiRendererMixin", "client.PictureInPictureRendererAccessor", "client.PictureInPictureRendererMixin", "client.InventoryScreenMixin",
     "client.LivingRendererMixin", "client.PauseScreenMixin", "client.ScreenAccessor",
     "client.ThrowableItemProjectileAccessor", "client.WorldRendererMixin"
   ],
