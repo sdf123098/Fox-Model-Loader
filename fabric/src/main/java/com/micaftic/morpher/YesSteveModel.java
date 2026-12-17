@@ -14,7 +14,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.fml.config.ModConfig;
+import com.micaftic.morpher.core.config.YsmTomlConfigSpec;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.micaftic.morpher.core.api.PlatformAPI;
@@ -67,8 +67,8 @@ public class YesSteveModel {
                 oldConfig.delete();
             }
         }
-        ConfigRegistration.register(MOD_ID, ModConfig.Type.CLIENT, GeneralConfig.buildSpec());
-        ConfigRegistration.register(MOD_ID, ModConfig.Type.SERVER, ServerConfig.buildSpec());
+        ConfigRegistration.register(MOD_ID, YsmTomlConfigSpec.Type.CLIENT, GeneralConfig.buildSpec());
+        ConfigRegistration.register(MOD_ID, YsmTomlConfigSpec.Type.SERVER, ServerConfig.buildSpec());
         if (!PlatformAPI.isServer()) {
             // MC 26.x: DeferredRegister.register now requires (String, Supplier) args
             // ModSoundEvents.REGISTER.register("", () -> SoundEvent.createVariableRangeEvent(com.micaftic.morpher.core.api.resource.ResourceApi.nativeId(MOD_ID, "")));
